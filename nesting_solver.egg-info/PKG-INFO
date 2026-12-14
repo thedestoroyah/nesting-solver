@@ -1,0 +1,9 @@
+Metadata-Version: 2.4
+Name: nesting-solver
+Version: 0.1.0
+Summary: Xếp sơ đồ cắt vải (nesting) cho IT Hackathon 2026
+Requires-Python: >=3.11
+Requires-Dist: shapely>=2.0
+Requires-Dist: numpy
+Provides-Extra: dev
+Requires-Dist: pytest; extra == "dev"
