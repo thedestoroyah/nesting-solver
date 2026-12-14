@@ -1,0 +1,129 @@
+"""Điều phối solver: thử các cấu hình, giữ lời giải tốt nhất, dừng sớm, kiểm tra trước khi xuất."""
+import dataclasses
+import hashlib
+import json
+import time
+from dataclasses import dataclass
+
+from nesting.collision import CollisionIndex
+from nesting.geometry import build_orientations
+from nesting.model import DEFAULT_DELTA, DEFAULT_QUAD_SEGS, Placement, Problem, upper_bound
+from nesting.placer import Placed, Region
+from nesting.sequential import pack_sets, piece_sequence
+from nesting.tiling import pack_module, tile
+from nesting.verify import verify
+
+STRATEGIES = ("tiling", "sequential")
+
+
+@dataclass(frozen=True)
+class SolverConfig:
+    """Các "núm vặn" của solver; lớp AI ở chung kết sẽ chọn các giá trị này."""
+
+    strategy: str = "tiling"
+    angle_mode: str = "bbox"
+    strip_fracs: tuple[int, ...] = (1, 2, 3)   # bề rộng dải h = W / f
+    k_values: tuple[int, ...] = (1, 2, 3)      # số bộ trong một khối
+    orders: tuple[str, ...] = ("area_desc", "length_desc")
+    patience_s: float = 20.0                   # dừng nếu quá thời gian này không tăng được n
+    delta: float = DEFAULT_DELTA
+    quad_segs: int = DEFAULT_QUAD_SEGS
+
+
+def config_from_dict(d: dict) -> SolverConfig:
+    """Dựng SolverConfig từ dict (vd. đọc từ JSON); danh sách được đổi thành tuple.
+
+    Raises:
+        ValueError: có khóa không thuộc SolverConfig.
+    """
+    names = {f.name for f in dataclasses.fields(SolverConfig)}
+    unknown = set(d) - names
+    if unknown:
+        raise ValueError(f"khóa cấu hình không hợp lệ: {sorted(unknown)}")
+    return SolverConfig(**{k: tuple(v) if isinstance(v, list) else v for k, v in d.items()})
+
+
+def config_id(cfg: SolverConfig) -> str:
+    """Mã ngắn, ổn định cho một cấu hình (dùng trong CSV của bench)."""
+    digest = hashlib.sha1(json.dumps(dataclasses.asdict(cfg), sort_keys=True).encode()).hexdigest()
+    return f"{cfg.strategy}-{cfg.angle_mode}-{digest[:6]}"
+
+
+class _Search:
+    """Giữ lời giải tốt nhất và điều kiện dừng (hết giờ, đạt cận trên, hết kiên nhẫn)."""
+
+    def __init__(self, n_max: int, deadline: float, patience_s: float) -> None:
+        self.best: list[list[Placed]] = []
+        self.n_max, self.deadline, self.patience_s = n_max, deadline, patience_s
+        self.last_improve = time.monotonic()
+
+    def offer(self, sets: list[list[Placed]]) -> None:
+        if len(sets) > len(self.best):
+            self.best, self.last_improve = sets, time.monotonic()
+
+    def done(self) -> bool:
+        now = time.monotonic()
+        return (len(self.best) >= self.n_max or now > self.deadline
+                or now - self.last_improve > self.patience_s)
+
+
+def _tiling_layout(problem, orients, seq, f, k, search: _Search) -> list[list[Placed]]:
+    module = pack_module(orients, seq, k, problem.W / f, problem.L, search.deadline)
+    if module is None:
+        return []
+    sets, index = tile(module, problem.L, problem.W, search.deadline)
+    obstacles = [p for s in sets for p in s]
+    extra = pack_sets(orients, seq, Region(0, 0, problem.L, problem.W), index, obstacles,
+                      search.n_max - len(sets), search.deadline)
+    return sets + extra
+
+
+def _finalize(problem: Problem, sets: list[list[Placed]]) -> list[Placement]:
+    """Đổi sang Placement, bỏ các bộ checker báo vi phạm cho đến khi hợp lệ hoàn toàn."""
+    while sets:
+        placements = [p.to_placement(i) for i, s in enumerate(sets, start=1) for p in s]
+        report = verify(problem, placements)
+        if report.valid:
+            return placements
+        if not report.bad_sets:
+            return []   # lỗi không gắn được với bộ nào: trả lời giải rỗng cho an toàn
+        sets = [s for i, s in enumerate(sets, start=1) if i not in report.bad_sets]
+    return []
+
+
+def solve(problem: Problem, config: SolverConfig = SolverConfig(), time_limit: float = 100.0) -> list[Placement]:
+    """Tìm cách xếp nhiều bộ trọn vẹn nhất lên tấm vải.
+
+    Args:
+        problem: đề bài.
+        config: cấu hình solver.
+        time_limit: hạn thời gian (giây) cho phần tìm kiếm; bước kiểm tra cuối chạy thêm sau đó.
+
+    Returns:
+        Danh sách Placement đã qua verify (valid), set_id liên tục từ 1; rỗng nếu không xếp được bộ nào.
+
+    Raises:
+        ValueError: config.strategy không hợp lệ.
+    """
+    if config.strategy not in STRATEGIES:
+        raise ValueError(f"strategy không hợp lệ: {config.strategy!r}")
+    deadline = time.monotonic() + time_limit
+    if not problem.pieces:
+        return []
+    orients = build_orientations(problem, config.angle_mode, config.delta, config.quad_segs)
+    if any(not v for v in orients.values()):
+        return []
+    search = _Search(upper_bound(problem), deadline, config.patience_s)
+    if config.strategy == "sequential":
+        seq = piece_sequence(problem, orients, config.orders[0])
+        search.offer(pack_sets(orients, seq, Region(0, 0, problem.L, problem.W), CollisionIndex(), [],
+                               search.n_max, deadline))
+    else:
+        for order in config.orders:
+            seq = piece_sequence(problem, orients, order)
+            for f in config.strip_fracs:
+                for k in config.k_values:
+                    if search.done():
+                        return _finalize(problem, search.best)
+                    search.offer(_tiling_layout(problem, orients, seq, f, k, search))
+    return _finalize(problem, search.best)

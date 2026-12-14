@@ -96,3 +96,7 @@ def tile_problem(problem, k, h):
     module = pack_module(orients, piece_sequence(problem, orients, "area_desc"), k, h, problem.L, far_future())
     assert module is not None
     return tile(module, problem.L, problem.W, far_future())[0]
+
+
+def regular_polygon(n, r):
+    return tuple((r * math.cos(2 * math.pi * i / n), r * math.sin(2 * math.pi * i / n)) for i in range(n))
