@@ -125,3 +125,11 @@ def test_violation_only_drops_offending_set():
     sets = [square_at(0, 0, 1), square_at(100, 0, 1), square_at(200, 0, 2), square_at(210.5, 0, 2)]
     r = verify(prob_sq(qty=2), sets)
     assert not r.valid and r.n == 1 and r.bad_sets == {2}
+
+
+def test_large_circles_gap_violation_caught():    # r = 700, khe thật 0.5 mm, hướng nối tâm lệch nửa đoạn cung
+    p = prob_circle(700, qty=2)
+    t = math.pi / 64
+    pl = [Placement(1, "C", None, (700, 700)),
+          Placement(1, "C", None, (700 + 1400.5 * math.cos(t), 700 + 1400.5 * math.sin(t)))]
+    assert not verify(p, pl).valid

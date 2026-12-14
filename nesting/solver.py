@@ -63,8 +63,9 @@ class _Search:
 
     def done(self) -> bool:
         now = time.monotonic()
+        # Patience chỉ tính khi đã có lời giải, để luôn thử ít nhất một cấu hình.
         return (len(self.best) >= self.n_max or now > self.deadline
-                or now - self.last_improve > self.patience_s)
+                or (bool(self.best) and now - self.last_improve > self.patience_s))
 
 
 def _search_tiling(problem, orients, config: SolverConfig, search: _Search) -> None:
@@ -86,7 +87,8 @@ def _search_tiling(problem, orients, config: SolverConfig, search: _Search) -> N
                 if best is None or len(sets) > len(best[0]):
                     best = (sets, index, seq)
                 search.offer(sets)
-    if best is None or search.done():
+    # Chỉ deadline và cận trên chặn bước lấp chỗ trống; patience chỉ cắt việc thử thêm cấu hình.
+    if best is None or len(search.best) >= search.n_max or time.monotonic() > search.deadline:
         return
     sets, index, seq = best
     obstacles = [p for s in sets for p in s]

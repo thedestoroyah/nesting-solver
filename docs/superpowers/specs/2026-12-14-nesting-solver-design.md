@@ -62,7 +62,7 @@ Nhóm chọn: **hướng 1 làm nền + lấp chỗ trống bằng hướng 2**.
 
 - Mỗi mảnh có hai dạng hình: **hình chính xác** (để xuất và kiểm tra nằm trong vải) và **hình nới** (để kiểm tra va chạm).
 - Hình nới phải **chứa trọn** vùng offset đúng g/2 + δ của hình chính xác. Hai hình nới không chồng nhau ⇒ khoảng cách hai mảnh ≥ g + 2δ. δ là biên an toàn (đề xuất 0,005–0,01 mm, lớn hơn nhiều so với ε).
-- **Bẫy đã xác nhận:** buffer bo tròn của Shapely nằm lọt **bên trong** đường offset thật (dây cung cắt vào cung tròn): đo được 0,0024 mm với `quad_segs=8`, 0,0006 mm với `quad_segs=16`, khớp công thức d·(1 − cos(π/(4·quad_segs))) và lớn gấp hàng nghìn lần ε. Cách sửa: buffer với khoảng `d / cos(π / (4 * quad_segs))`, trong đó d = g/2 + δ. Hình tròn cũng được thay bằng đa giác **bao ngoài** theo cùng công thức.
+- **Bẫy đã xác nhận:** buffer bo tròn của Shapely nằm lọt **bên trong** đường offset thật (dây cung cắt vào cung tròn): đo được 0,0024 mm với `quad_segs=8`, 0,0006 mm với `quad_segs=16`, khớp công thức d·(1 − cos(π/(4·quad_segs))) và lớn gấp hàng nghìn lần ε. Cách sửa: buffer với khoảng `d / cos(3π / (8 * quad_segs))`, trong đó d = g/2 + δ (GEOS làm tròn số đoạn cung nên một đoạn có thể dài tới 1,5 lần π/(2·quad_segs); công thức cũ `d / cos(π / (4 * quad_segs))` chỉ đúng với góc vuông, reviewer đo được khe 0,985 mm với góc 30°). Sau khi buffer, đo lại khoảng cách thật và nới thêm nếu vẫn thiếu. Hình tròn cũng được thay bằng đa giác **bao ngoài** theo cùng công thức.
 - Nằm trong vải: kiểm tra trên **hình chính xác** (được chạm mép), có chừa δ.
 - Mọi lời giải đều qua checker (5.6) trước khi xuất. Bộ nào vi phạm thì **bỏ cả bộ** thay vì xuất lời giải sai.
 

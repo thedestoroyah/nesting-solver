@@ -91,3 +91,12 @@ def test_collinear_vertices_roundtrip():
     piece = PieceType("Q", 1, ((0, 0), (5, 0), (10, 0), (10, 10), (0, 10)), None)
     o = make_orientation(piece, 0.3, 0.005, 4)
     assert o.exact.shape == (5, 2)
+
+
+DODECAGON = [(20 * math.cos(2 * math.pi * i / 12), 20 * math.sin(2 * math.pi * i / 12)) for i in range(12)]
+
+
+@pytest.mark.parametrize("quad_segs", [4, 8])
+def test_inflate_covers_offset_at_non_right_angles(quad_segs):   # góc quay 30°: GEOS làm tròn số đoạn cung
+    ring = shapely.LinearRing(inflate_exterior(np.array(DODECAGON), 0.505, quad_segs))
+    assert shapely.distance(shapely.Polygon(DODECAGON), ring) >= 0.505

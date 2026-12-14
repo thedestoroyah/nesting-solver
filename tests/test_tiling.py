@@ -10,7 +10,7 @@ from nesting.verify import verify
 
 def test_min_shift_rectangles():
     m = Module(((place_at(rect_pts(60, 80), 0, 0),),), 60, 80)
-    assert min_shift(m, "x", far_future()) == pytest.approx(60 + 2 * 0.505 / math.cos(math.pi / 16), abs=1e-4)
+    assert min_shift(m, "x", far_future()) == pytest.approx(60 + 2 * 0.505 / math.cos(3 * math.pi / 32), abs=1e-4)
 
 
 def test_tile_example_valid_and_many(example_problem):

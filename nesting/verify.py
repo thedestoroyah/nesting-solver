@@ -50,7 +50,8 @@ class _Shape:
     def filter_geom(self):
         if self.poly is not None:
             return self.poly
-        return shapely.Point(self.center).buffer(self.radius)
+        # Đa giác bao ngoài (buffer mặc định 64 cạnh nội tiếp nên chia cho cos(pi/64)) để không sót cặp.
+        return shapely.Point(self.center).buffer(self.radius / math.cos(math.pi / 64) + 1e-9)
 
 
 def _distance(a: _Shape, b: _Shape) -> float:

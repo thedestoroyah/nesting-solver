@@ -10,6 +10,7 @@ from nesting.model import GAP, PieceType, Problem, piece_area
 _ANGLE_TOL = 1e-9
 _FIT_TOL = 1e-9       # dung sai khi so kích thước mảnh với tấm vải
 _CIRCLE_SEGS = 32     # số cạnh của đa giác bao ngoài hình tròn
+_INFLATE_RETRIES = 5  # số lần nới thêm nếu đo lại vẫn thiếu khoảng d
 
 
 @dataclass(frozen=True, eq=False)
@@ -47,12 +48,23 @@ def rotate_points(pts: np.ndarray, theta: float) -> np.ndarray:
 def inflate_exterior(pts: np.ndarray, d: float, quad_segs: int) -> np.ndarray:
     """Vỏ ngoài của hình nới chứa trọn offset thật khoảng d của đa giác pts.
 
-    Buffer bo tròn của Shapely đặt đỉnh cung trên đường tròn nên dây cung lọt vào trong offset thật;
-    nhân d với 1/cos(pi/(4*quad_segs)) để bù. Bỏ lỗ (nếu có) vì coi lỗ là đặc thì vẫn an toàn.
+    Buffer bo tròn của Shapely đặt đỉnh cung trên đường tròn nên dây cung lọt vào trong offset thật.
+    GEOS làm tròn số đoạn cung nên một đoạn có thể dài tới 1,5 lần pi/(2*quad_segs); vì vậy nhân d với
+    1/cos(3*pi/(8*quad_segs)), rồi đo lại khoảng cách thật và nới thêm nếu vẫn thiếu.
+    Bỏ lỗ (nếu có) vì coi lỗ là đặc thì vẫn an toàn.
+
+    Raises:
+        RuntimeError: không đạt được khoảng nới d sau vài lần thử (không nên xảy ra).
     """
-    dist = d / math.cos(math.pi / (4 * quad_segs))
-    buffered = shapely.Polygon(pts).buffer(dist, quad_segs=quad_segs)
-    return np.asarray(buffered.exterior.coords)[:-1]
+    poly = shapely.Polygon(pts)
+    dist = d / math.cos(3 * math.pi / (8 * quad_segs))
+    for _ in range(_INFLATE_RETRIES):
+        ring = poly.buffer(dist, quad_segs=quad_segs).exterior
+        got = shapely.distance(poly, shapely.LinearRing(ring))
+        if got >= d:
+            return np.asarray(ring.coords)[:-1]
+        dist += (d - got) * 1.01 + 1e-9
+    raise RuntimeError(f"không nới được hình đủ {d} mm")
 
 
 def circle_exterior(cx: float, cy: float, r: float, n: int = _CIRCLE_SEGS) -> np.ndarray:

@@ -67,3 +67,18 @@ def test_tiling_tries_every_config_before_gap_fill(train_file, monkeypatch):
     p = load_problem(train_file)
     solve(p, SolverConfig(angle_mode="right"), time_limit=20)
     assert len(calls) == 2 * 3 * 3   # orders × strip_fracs × k_values
+
+
+def test_gap_fill_runs_even_without_patience(train_file, monkeypatch):
+    import nesting.solver as solver_mod
+    calls = []
+    real = solver_mod.pack_sets
+    monkeypatch.setattr(solver_mod, "pack_sets", lambda *a, **kw: calls.append(1) or real(*a, **kw))
+    solve(load_problem(train_file), SolverConfig(angle_mode="right", patience_s=0.0), time_limit=10)
+    assert calls   # lấp chỗ trống chỉ bị chặn bởi deadline / cận trên, không bởi patience
+
+
+def test_dodecagons_keep_most_sets():             # reviewer: 482 bộ dựng ra, 480 bị bỏ vì khe < 1 mm
+    p = Problem(6000, 1500, (PieceType("D", 10, regular_polygon(12, 20), None),))
+    placements = solve(p, SolverConfig(angle_mode="right"), time_limit=20)
+    assert verify(p, placements).n >= 300

@@ -14,7 +14,7 @@
 
 - Repo code mới tại `Hackthon_IU/nesting-solver/` (git riêng, sẽ công khai trước 26/12). Dataset ở `Hackthon_IU/ITHackathon/train` (không sửa, không commit vào repo).
 - Hằng số trong `nesting/model.py`: `GAP = 1.0`, `EPS = 1e-6`, `DEFAULT_DELTA = 0.005`, `DEFAULT_QUAD_SEGS = 4`.
-- Hình nới = buffer bo tròn với khoảng `d / cos(pi / (4 * quad_segs))`, `d = GAP / 2 + delta`, chỉ lấy **vỏ ngoài** (bỏ lỗ: an toàn hơn). Hình tròn: đa giác bao ngoài, bán kính đỉnh `(r + d) / cos(pi / n)`.
+- Hình nới = buffer bo tròn với khoảng `d / cos(3 * pi / (8 * quad_segs))` (sửa sau review; bản đầu dùng `pi / (4 * quad_segs)`, sai với góc không vuông), đo lại và nới thêm nếu thiếu, `d = GAP / 2 + delta`, chỉ lấy **vỏ ngoài** (bỏ lỗ: an toàn hơn). Hình tròn: đa giác bao ngoài, bán kính đỉnh `(r + d) / cos(pi / n)`.
 - Trục x là chiều dài L = 6000, trục y là chiều rộng W = 1500, gốc ở góc dưới-trái.
 - Tọa độ xuất = đỉnh gốc xoay θ rồi dời, tính bằng double; vertices giữ **đúng thứ tự đỉnh đầu vào**. Ghi JSON bằng `json.dump` mặc định (repr double, đủ chính xác hơn 9 chữ số thập phân).
 - Đầu ra của `solve` phải có `verify(...).valid is True` (không lỗi nào). Đề vừa nói "trừ các bộ vi phạm" vừa nói "một vi phạm khe là n = 0", nên solver luôn bỏ bộ vi phạm trước khi xuất.
