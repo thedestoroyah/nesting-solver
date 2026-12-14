@@ -1,0 +1,7 @@
+pyproject.toml
+nesting/__init__.py
+nesting_solver.egg-info/PKG-INFO
+nesting_solver.egg-info/SOURCES.txt
+nesting_solver.egg-info/dependency_links.txt
+nesting_solver.egg-info/requires.txt
+nesting_solver.egg-info/top_level.txt
