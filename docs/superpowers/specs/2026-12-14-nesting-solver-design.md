@@ -158,6 +158,8 @@ Từ CSV của `bench` chạy với nhiều `config`: trích đặc trưng của
 - Xếp tuần tự trên cả tấm luôn chạy hết giờ: mỗi mảnh mất ~0,5 s khi tấm đã có vài trăm mảnh.
 - Profile (set_000000, 30 s): gần như toàn bộ thời gian nằm ở `STRtree.query` khi lấp chỗ trống trên cả tấm (~0,58 s/mảnh); tạo hình ứng viên chiếm ~1/4 thời gian của `_free`. Vì vậy solver giờ thử mọi cấu hình nhân bản trước (~0,2 s mỗi cấu hình) rồi mới lấp chỗ trống một lần.
 
+**Chạy lại sau khi sửa theo review (15/12)** (`results/checkpoint_tiling_bbox_after_fix.csv`): công thức nới mới an toàn ở mọi góc, lấp chỗ trống không còn bị patience chặn. Kết quả 30/30 hợp lệ, n trung bình 16,50 (2 file tăng, 26 bằng, 2 giảm), thời gian trung vị 48,3 s, lớn nhất 106,5 s. Vượt hạn 100 s tối đa 6,5 s; còn dư so với 120 s trên máy nhóm, nhưng máy chấm chậm hơn thì nên giảm `--time-limit`.
+
 **Quyết định:** giữ nhân bản khối làm nền, mặc định `angle_mode="bbox"`. Thời gian vượt hạn tối đa 5,4 s (một lần đặt mảnh không bị ngắt giữa chừng), nên giữ hạn mặc định 100 s để còn dư so với 120 s.
 
 **Việc tiếp theo:**
