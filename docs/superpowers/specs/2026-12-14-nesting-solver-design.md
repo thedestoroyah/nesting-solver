@@ -1,0 +1,180 @@
+# Thiết kế: Solver xếp sơ đồ cắt vải — IT Hackathon 2026 (vòng loại)
+
+Ngày: 14/12/2026 · Hạn nộp vòng loại: 20/12/2026 23:59
+
+## 1. Mục đích
+
+Nhóm (5 người) nộp **thuyết minh Mẫu S1 kèm một solver Python chạy được**, để mục B3 "Kết quả nghiên cứu sơ khởi" có số liệu thật trên 1000 file train, được checker cục bộ xác nhận hợp lệ. Solver này cũng là nền để kế thừa ở vòng chung kết (đề bắt buộc sản phẩm chung kết kế thừa từ vòng loại).
+
+Bài toán: xếp nhiều bộ rập hoàn chỉnh nhất lên tấm vải 6000 × 1500 mm, khe giữa hai mảnh ≥ 1 mm, chỉ xoay và dời (không lật), ≤ 2 phút mỗi bộ. Vì WA = L×W − n×A_bộ nên **mục tiêu duy nhất là tăng n** (số bộ).
+
+## 2. Mục tiêu / Không làm / Thất bại dù chạy được
+
+**Mục tiêu**
+- Solver cho lời giải **hợp lệ 100%** trên cả 1000 file train, mỗi file < 2 phút.
+- n càng gần cận trên diện tích càng tốt; báo cáo tỉ lệ n / cận trên. Cận trên = floor(L×W / A_bộ); trên đủ 1000 file train nó từ 6,7 đến 44,7 bộ, trung vị 21,4.
+- Có checker cục bộ đúng luật đề, có bộ đo chạy hàng loạt xuất CSV, có công cụ vẽ SVG.
+- Thiết kế solver có "núm vặn" (tham số, chiến lược) để lớp AI ở chung kết chọn cấu hình.
+
+**Không làm ở vòng loại**
+- Lớp AI chọn cấu hình: chỉ trình bày như kế hoạch, kèm thí nghiệm nhỏ nếu kịp.
+- Xếp toàn tấm kiểu Deepnest (giải thuật di truyền trên ~800 mảnh): không kịp trong 2 phút với Python.
+- Giao diện web, C++.
+
+**Thất bại dù chạy được**
+- Có lời giải vi phạm khe 1 mm hoặc ra ngoài vải: theo đề, một vi phạm làm hỏng cả bộ test.
+- Vượt 2 phút: bộ test tính WA = L×W.
+- Chỉ chạy được trên rập quần trong tập train, hỏng khi gặp hình tròn, đa giác 256 đỉnh hoặc mảnh dài hơn 1500 mm (đề nói bộ test thật "khác đường viền hoặc khác khoảng giá trị").
+- Nhận diện file test để trả bố cục dựng sẵn: bị cấm.
+
+## 3. Ràng buộc
+
+- L = 6000, W = 1500, g = 1 mm, ε = 1e-6 mm. Tọa độ in ≥ 9 chữ số thập phân.
+- Đầu vào tối đa 30 loại mảnh / 40 mảnh mỗi bộ, đa giác 3–256 đỉnh, có thể có hình tròn (`radius`).
+- Tập train (đã đo đủ 1000 file): 6–16 loại mảnh, 9–40 mảnh mỗi bộ, 4–96 đỉnh (trung vị 36), **không có hình tròn**, mảnh dài nhất 577 mm. Hình tròn, đa giác nhiều đỉnh và mảnh dài > 1500 mm chỉ có ở dữ liệu tự tạo để kiểm thử.
+- Đầu ra: `placements` gồm `set_id`, `piece_id`, `vertices` (cùng thứ tự đỉnh đầu vào) hoặc `center` (hình tròn). Danh sách rỗng là hợp lệ (n = 0).
+- Không truy cập mạng khi chạy.
+- Ngôn ngữ: Python. Nhóm có 3 người mạnh thuật toán/hình học, 2 người làm phần còn lại.
+- Thể lệ Điều 9: code viết trước chung kết chỉ được dùng nếu **repo đã công khai trước 26/12 và được khai báo**. Repo code phải public trước ngày này, đồng thời email hỏi BTC về mâu thuẫn với yêu cầu "kế thừa".
+- Thể lệ Điều 10: khai báo công cụ AI đã dùng khi phát triển.
+- **Chưa biết máy chấm:** đề nói "cách đo thời gian chạy sẽ được công bố sau". Chưa rõ máy chấm nhanh hay chậm, có cho dùng nhiều nhân không, phiên bản Python và có cài sẵn thư viện (shapely) không. Vì vậy hạn thời gian là tham số `--time-limit`, không cố định trong code. Đưa các câu này vào email hỏi BTC cùng với Điều 9.
+
+## 4. Các hướng đã cân nhắc
+
+| Hướng | Cách làm | Được | Mất | Kết luận |
+|---|---|---|---|---|
+| Xếp toàn tấm kiểu Deepnest | NFP + giải thuật di truyền trên mọi mảnh của mọi bộ | Chặt nhất về lý thuyết | ~800 mảnh, Python, 2 phút: không kịp | Loại |
+| **1. Xếp khối rồi nhân bản** | Xếp chặt k bộ vào dải bề rộng h, nhân bản khối dọc tấm | Nhanh, dễ đúng, kiểm tra khe gọn | Hao vải ở ranh giới khối | **Làm nền** |
+| 2. Xếp tuần tự từng bộ | Bottom-Left Fill trên cả tấm | Các bộ cài vào nhau, chặt hơn | Phức tạp, dễ vượt giờ trong Python | **Dùng để lấp chỗ trống sau khi nhân bản** |
+
+Nhóm chọn: **hướng 1 làm nền + lấp chỗ trống bằng hướng 2**. Ở vòng loại AI là kế hoạch; ở chung kết AI là lớp chọn cấu hình.
+
+**Cách kiểm tra va chạm** (đã đo, 14/12, Python 3.14, Shapely 2.2.0, pyclipper 1.4.0):
+
+| Cách | Đo được | Kết luận |
+|---|---|---|
+| NFP tính sẵn bằng `pyclipper.MinkowskiSum` | Đúng với mảnh lõm (0/20.000 điểm thử sai) nhưng ~37 ms/NFP với mảnh 36 đỉnh, ~1 s/NFP với mảnh 96 đỉnh. ~2000 NFP mỗi file (16² cặp × 8 góc) là từ hơn 1 phút đến hơn 30 phút | Không dùng làm cách chính |
+| **Dò vị trí ứng viên + kiểm tra va chạm bằng `shapely.STRtree.query(..., predicate="intersects")`** | ~5 µs mỗi vị trí ứng viên với 100 mảnh đã đặt (mảnh 156 đỉnh sau khi nới); chưa đo thời gian tạo hình ứng viên | **Cách chính** |
+
+## 5. Thiết kế đã chốt
+
+### 5.1 Đảm bảo khe 1 mm (quan trọng nhất)
+
+- Mỗi mảnh có hai dạng hình: **hình chính xác** (để xuất và kiểm tra nằm trong vải) và **hình nới** (để kiểm tra va chạm).
+- Hình nới phải **chứa trọn** vùng offset đúng g/2 + δ của hình chính xác. Hai hình nới không chồng nhau ⇒ khoảng cách hai mảnh ≥ g + 2δ. δ là biên an toàn (đề xuất 0,005–0,01 mm, lớn hơn nhiều so với ε).
+- **Bẫy đã xác nhận:** buffer bo tròn của Shapely nằm lọt **bên trong** đường offset thật (dây cung cắt vào cung tròn): đo được 0,0024 mm với `quad_segs=8`, 0,0006 mm với `quad_segs=16`, khớp công thức d·(1 − cos(π/(4·quad_segs))) và lớn gấp hàng nghìn lần ε. Cách sửa: buffer với khoảng `d / cos(π / (4 * quad_segs))`, trong đó d = g/2 + δ. Hình tròn cũng được thay bằng đa giác **bao ngoài** theo cùng công thức.
+- Nằm trong vải: kiểm tra trên **hình chính xác** (được chạm mép), có chừa δ.
+- Mọi lời giải đều qua checker (5.6) trước khi xuất. Bộ nào vi phạm thì **bỏ cả bộ** thay vì xuất lời giải sai.
+
+### 5.2 Góc xoay
+
+Chỉ thử một tập góc rời rạc cho mỗi loại mảnh: 0/90/180/270°, cộng các góc đưa khung bao nhỏ nhất của mảnh về song song trục (cũng xoay theo 4 hướng). Tọa độ xuất = Rot(θ)·P + T tính trực tiếp từ đỉnh gốc bằng double, nên checker luôn khớp phép xoay cứng.
+
+### 5.3 Module (gói Python `nesting/`)
+
+| Module | Việc | Phụ thuộc |
+|---|---|---|
+| `io` | Đọc JSON đầu vào thành các loại mảnh; ghi JSON đầu ra | — |
+| `geometry` | Xoay/dời chính xác; tạo hình nới; đa giác bao ngoài cho hình tròn; khung bao | shapely |
+| `collision` | Giữ các hình nới đã đặt trong `STRtree`; kiểm tra hàng loạt vị trí ứng viên có va chạm không (vectorized) | shapely |
+| `placer` | Bottom-Left Fill: cho vùng chứa, các mảnh đã đặt và một mảnh mới, sinh vị trí ứng viên (đỉnh/khung bao của mảnh đã đặt, mép vùng chứa, lưới), loại vị trí va chạm, chọn vị trí trái-dưới nhất hợp lệ (trục x là chiều dài 6000), rồi đẩy sát trái/xuống bằng tìm kiếm nhị phân | collision |
+| `module_tiling` | Hướng 1: xếp k bộ vào dải bề rộng h, tối thiểu chiều dài dải, rồi nhân bản | placer |
+| `gap_fill` | Hướng 2: nhét thêm **trọn bộ** vào đuôi tấm và các khe; không đặt đủ thì hoàn tác | placer |
+| `verify` | Checker độc lập theo luật đề | shapely |
+| `render` | Vẽ SVG (lật trục y) | — |
+| `cli` | `solve`, `verify`, `bench` | tất cả |
+
+Lệnh:
+```
+python -m nesting solve  input.json -o output.json [--time-limit 100] [--config cfg.json]
+python -m nesting verify input.json output.json
+python -m nesting bench  ITHackathon/train --out results.csv [--workers N]
+```
+
+### 5.4 Luồng của `solve`
+
+1. Đọc đầu vào, tính A_bộ và cận trên n_max = floor(L×W / A_bộ). Mảnh nào không vừa vải ở mọi góc trong tập góc thử thì thử thêm góc xoay theo đường chéo của tấm vải; vẫn không vừa thì trả danh sách rỗng.
+2. **Nhân bản khối**: thử các tổ hợp (bề rộng dải h ∈ {1500, 750, 500, …}, số bộ mỗi khối k ∈ {1, 2, 3}, thứ tự xếp, tập góc). Mỗi tổ hợp chạy Bottom-Left Fill rồi tìm kiếm cục bộ (đổi thứ tự, đổi góc) để thu ngắn khối. Bước nhân bản dời khối theo x một khoảng nhỏ nhất để hai bản sao không chồng hình nới. Khoảng này tìm bằng tìm kiếm nhị phân trên phép kiểm tra va chạm, nên các bản sao tự cài răng lược vào nhau nếu hình dạng cho phép. Xếp chồng các hàng theo y tương tự.
+3. **Lấp chỗ trống**: với bố cục tốt nhất, thử thêm từng bộ trọn vẹn vào phần đuôi và các khe, dùng mọi mảnh đã đặt làm chướng ngại.
+4. **Thuật toán anytime**: luôn giữ lời giải hợp lệ tốt nhất. Hạn nội bộ ~100 s (để dư so với 120 s), hết giờ thì trả kết quả tốt nhất.
+   **Dừng sớm:** đề xếp hạng theo WA, bằng nhau thì so thời gian chạy, mà WA chỉ phụ thuộc n nên nhiều đội sẽ cùng n. Vì vậy solver dừng ngay khi n = cận trên (không thể tốt hơn), và dừng khi không cải thiện được n sau một khoảng thời gian (tham số trong `config`).
+5. Chạy `verify`, bỏ bộ vi phạm (nếu có), đánh số lại `set_id`, ghi JSON.
+
+Mọi tham số ở bước 2–3 nằm trong một `config` (dict/JSON). Đây là các "núm vặn" cho lớp AI.
+
+### 5.5 Bộ đo (`bench`)
+
+Chạy song song trên thư mục, mỗi file một dòng CSV: `file, n, n_max, ratio, utilization, runtime_s, valid, config_id`. Đây là nguồn số liệu cho B3 (trung bình/phân bố n/n_max, thời gian, 100% hợp lệ) và cũng là dữ liệu huấn luyện cho lớp AI sau này.
+
+### 5.6 Checker cục bộ (`verify`): cài độc lập với solver
+
+Theo đúng mục "Quy ước hình học" của đề:
+- Mỗi mảnh nộp khớp với đa giác gốc qua phép xoay + dời (khớp bình phương tối thiểu bằng số phức như đề mô tả), lệch mọi đỉnh ≤ ε. Từ chối lật và sai thứ tự đỉnh.
+- Nằm trong [−ε, L+ε] × [−ε, W+ε].
+- Khoảng cách mọi cặp mảnh ≥ g − ε, tính trên hình **chính xác** (đa giác–đa giác bằng Shapely; hình tròn: khoảng cách tâm tới đa giác trừ r; tròn–tròn). Dùng STRtree để lọc cặp.
+- Mỗi `set_id` đủ mọi loại mảnh với đúng số lượng.
+- Trả về: hợp lệ không, n, WA, tỉ lệ sử dụng, danh sách lỗi.
+
+**Trang web BTC (https://it-hackathon-2026.vercel.app/) không thay được checker cục bộ** (đã đọc mã nguồn trang, 14/12):
+- Đây là công cụ xếp tay. Nút "Nộp" chỉ hiện kết quả trên máy, không gửi đi đâu.
+- Phần kiểm tra khe/mép đúng như đề: số học chính xác, sai số 1e-6.
+- Khi nạp file kết quả, trang chỉ nhận mảnh xoay 0/90/180/270° (so đỉnh với sai số 1e-5). Mảnh xoay góc khác bị báo "Tệp bố trí không hợp lệ".
+- Tối đa 400 mảnh mỗi bố trí. Nếu xếp đến cận trên, 701/1000 file train vượt mức này.
+- Muốn đối chiếu thì chạy solver với tập góc chỉ gồm bội của 90°, trên file có ít mảnh, kèm vài lời giải cố tình sai.
+
+### 5.7 Kiểm thử
+
+- Hai ví dụ trong đề (n = 1, n = 2) phải qua `verify`.
+- Ca sai cố ý: khe 0,999 mm bị bắt, khe 1,000 mm qua; mảnh bị lật bị bắt; thiếu một mảnh thì bộ đó không tính.
+- Đầu vào tổng hợp: hình tròn, tam giác, đa giác 256 đỉnh, mảnh dài > 1500 mm, mảnh không vừa vải (phải ra danh sách rỗng).
+- Thuộc tính: mọi đầu ra của `solve` trên một mẫu file train đều qua `verify`.
+
+### 5.8 Lớp AI (chung kết, chỉ là kế hoạch ở vòng loại)
+
+Từ CSV của `bench` chạy với nhiều `config`: trích đặc trưng của bộ rập (số loại, số mảnh, phân bố diện tích, độ lõm, tỉ lệ khung bao, …), rồi học mô hình chọn `config` tốt nhất. Đánh giá trên phần file giữ lại so với `config` cố định tốt nhất. Luôn có phương án dự phòng: nếu mô hình không tự tin thì chạy nhiều `config` trong giới hạn thời gian. Mô hình không dùng dữ liệu cá nhân và giải thích được (hiển thị đặc trưng nào dẫn tới lựa chọn), phục vụ tiêu chí "AI có trách nhiệm".
+
+### 5.9 Rủi ro chính và cách kiểm chứng
+
+**Giả định chưa kiểm chứng:** "xếp khối rồi nhân bản" cho n đủ gần cận trên. Hao vải ở ranh giới khối có thể lớn hơn dự kiến.
+
+**Kiểm chứng (mốc 15/12):** làm một bản thử nghiệm bỏ đi, chỉ xoay bội của 90°, chạy trên 20–30 file train. Trên cùng các file đó, so với một bản cơ sở đơn giản là xếp tuần tự từng bộ bằng Bottom-Left Fill trên cả tấm. Đo:
+- tỉ lệ n / cận trên của mỗi cách;
+- thời gian tạo hình vị trí ứng viên (có phải nút cổ chai không);
+- số bộ được thêm khi mở rộng tập góc ngoài bội của 90°.
+
+**Luật quyết định:** nếu nhân bản khối không hơn xếp tuần tự trên phần lớn các file thì đảo vai trò: xếp tuần tự làm nền, nhân bản khối chỉ dùng khi nó thắng. Code bản thử nghiệm không giữ lại; chỉ giữ số liệu và bài học.
+
+### 5.10 Phân công và lịch (đề xuất, nhóm tự chỉnh)
+
+| Người | Việc |
+|---|---|
+| TV1 (thuật toán) | `geometry`, `collision` |
+| TV2 (thuật toán) | `placer`, `module_tiling` |
+| TV3 (thuật toán) | `gap_fill`, tìm kiếm cục bộ, tinh chỉnh `config` |
+| TV4 | `verify`, `bench`, `render`, kiểm thử |
+| TV5 | Thuyết minh (B1, B2, B4, B5, B6), mẫu khai báo AI, email hỏi BTC về Điều 9 |
+
+| Ngày | Mốc |
+|---|---|
+| 14–15/12 | `io`, `geometry`, `verify` qua ví dụ đề; bản thử nghiệm kiểm chứng (5.9) và quyết định hướng nền; dàn ý thuyết minh |
+| 16–17/12 | `placer` + `module_tiling` chạy hết 1000 file, 100% hợp lệ |
+| 18/12 | `gap_fill`, tìm kiếm cục bộ, chỉnh tham số |
+| 19/12 | Chạy `bench` lần cuối, lấy số liệu và hình cho B3; hoàn thiện thuyết minh |
+| 20/12 | Rà soát, nộp form trước 23:59 |
+| trước 26/12 | Công khai repo code |
+
+### 5.11 Thuyết minh
+
+- **B1**: tổng quan bài toán nesting / irregular strip packing (NFP, Bottom-Left Fill, metaheuristic, các công cụ mã nguồn mở như SVGnest/Deepnest). Mọi trích dẫn phải được kiểm tra nguồn thật.
+- **B2**: điểm mới = (a) nhìn bài toán thành "tối đa số bộ", (b) xếp khối + nhân bản cài răng lược + lấp chỗ trống bằng trọn bộ, (c) lớp AI chọn cấu hình theo đặc trưng bộ rập. Chỉ khẳng định "mới" sau khi đối chiếu với B1.
+- **B3**: số liệu từ `bench` và vài hình SVG.
+- **B6**: 01 solver Python (CLI), 01 checker cục bộ, 01 bộ đo + công cụ trực quan hóa.
+
+## 6. Để người làm tự quyết
+
+- Cách sinh vị trí ứng viên và số lượng ứng viên mỗi lần đặt; có thể vector hóa việc tạo hình ứng viên (`shapely.transform` trên mảng tọa độ) nếu tạo hình là nút cổ chai.
+- Có dùng NFP hay không cho riêng mảnh ít đỉnh hoặc đa giác đã đơn giản hóa (tính khi cần, không tính sẵn). pyclipper làm việc trên tọa độ nguyên nên phải nhân hệ số (ví dụ 1000) và làm tròn theo hướng an toàn.
+- Giá trị δ và `quad_segs`.
+- Tập góc cụ thể, lưới (h, k), thuật toán tìm kiếm cục bộ (simulated annealing, hoán đổi ngẫu nhiên, …), cách chia thời gian giữa bước 2 và 3.
+- Đơn giản hóa đa giác nhiều đỉnh để kiểm tra va chạm nhanh hơn, **với điều kiện bản đơn giản hóa chứa trọn hình nới**.
+- Cấu trúc repo, phiên bản Python (đề xuất ≥ 3.11), cách quản lý thư viện.
