@@ -27,3 +27,40 @@ def rect(id_, w, h, qty=1):
 def rect_rotated(id_, w, h, theta, qty=1):
     c, s = math.cos(theta), math.sin(theta)
     return PieceType(id_, qty, tuple((c * x - s * y, s * x + c * y) for x, y in rect_pts(w, h)), None)
+
+
+def orients_of(piece, mode="right"):
+    from nesting.geometry import build_orientations
+    from nesting.model import Problem
+    return build_orientations(Problem(6000, 1500, (piece,)), mode, 0.005, 4)[piece.id]
+
+
+def place_at(points, x, y, id_="P"):
+    from nesting.geometry import make_orientation
+    from nesting.placer import Placed
+    return Placed(make_orientation(PieceType(id_, 1, tuple(points), None), 0.0, 0.005, 4), x, y)
+
+
+def index_with(*placed):
+    from nesting.collision import CollisionIndex
+    idx = CollisionIndex()
+    for p in placed:
+        idx.add(p.exterior())
+    return idx
+
+
+def place_many(piece, count, region):
+    from nesting.collision import CollisionIndex
+    from nesting.placer import place_bottom_left
+    idx, placed, orients = CollisionIndex(), [], orients_of(piece)
+    for _ in range(count):
+        p = place_bottom_left(orients, region, idx, placed)
+        assert p is not None
+        idx.add(p.exterior())
+        placed.append(p)
+    return placed
+
+
+def problem_of(piece, qty):
+    from nesting.model import Problem
+    return Problem(6000, 1500, (PieceType(piece.id, qty, piece.vertices, piece.radius),))
