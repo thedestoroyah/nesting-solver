@@ -81,3 +81,18 @@ def run_pack(problem, region, max_sets, index=None, deadline=None):
     idx = CollisionIndex() if index is None else index
     end = time.monotonic() + 60 if deadline is None else deadline
     return pack_sets(orients, seq, region, idx, [], max_sets, end)
+
+
+def far_future():
+    import time
+    return time.monotonic() + 1e6
+
+
+def tile_problem(problem, k, h):
+    from nesting.geometry import build_orientations
+    from nesting.sequential import piece_sequence
+    from nesting.tiling import pack_module, tile
+    orients = build_orientations(problem, "right", 0.005, 4)
+    module = pack_module(orients, piece_sequence(problem, orients, "area_desc"), k, h, problem.L, far_future())
+    assert module is not None
+    return tile(module, problem.L, problem.W, far_future())[0]
