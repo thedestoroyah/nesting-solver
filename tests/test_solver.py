@@ -57,3 +57,13 @@ def test_config_from_dict_and_id():
     assert config_id(cfg) != config_id(SolverConfig())
     with pytest.raises(ValueError):
         config_from_dict({"bogus": 1})
+
+
+def test_tiling_tries_every_config_before_gap_fill(train_file, monkeypatch):
+    import nesting.solver as solver_mod
+    calls = []
+    real = solver_mod.pack_module
+    monkeypatch.setattr(solver_mod, "pack_module", lambda *a, **kw: calls.append(1) or real(*a, **kw))
+    p = load_problem(train_file)
+    solve(p, SolverConfig(angle_mode="right"), time_limit=20)
+    assert len(calls) == 2 * 3 * 3   # orders × strip_fracs × k_values

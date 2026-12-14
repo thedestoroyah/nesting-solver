@@ -67,15 +67,32 @@ class _Search:
                 or now - self.last_improve > self.patience_s)
 
 
-def _tiling_layout(problem, orients, seq, f, k, search: _Search) -> list[list[Placed]]:
-    module = pack_module(orients, seq, k, problem.W / f, problem.L, search.deadline)
-    if module is None:
-        return []
-    sets, index = tile(module, problem.L, problem.W, search.deadline)
+def _search_tiling(problem, orients, config: SolverConfig, search: _Search) -> None:
+    """Thử mọi tổ hợp (order, f, k) chỉ bằng nhân bản khối (nhanh), rồi lấp chỗ trống cho bố cục tốt nhất.
+
+    Lấp chỗ trống trên cả tấm chậm hơn nhân bản hàng trăm lần (đo ở Task 9), nên chỉ làm một lần ở cuối.
+    """
+    best: tuple[list[list[Placed]], CollisionIndex, list[str]] | None = None
+    for order in config.orders:
+        seq = piece_sequence(problem, orients, order)
+        for f in config.strip_fracs:
+            for k in config.k_values:
+                if search.done():
+                    break
+                module = pack_module(orients, seq, k, problem.W / f, problem.L, search.deadline)
+                if module is None:
+                    continue
+                sets, index = tile(module, problem.L, problem.W, search.deadline)
+                if best is None or len(sets) > len(best[0]):
+                    best = (sets, index, seq)
+                search.offer(sets)
+    if best is None or search.done():
+        return
+    sets, index, seq = best
     obstacles = [p for s in sets for p in s]
     extra = pack_sets(orients, seq, Region(0, 0, problem.L, problem.W), index, obstacles,
                       search.n_max - len(sets), search.deadline)
-    return sets + extra
+    search.offer(sets + extra)
 
 
 def _finalize(problem: Problem, sets: list[list[Placed]]) -> list[Placement]:
@@ -119,11 +136,5 @@ def solve(problem: Problem, config: SolverConfig = SolverConfig(), time_limit: f
         search.offer(pack_sets(orients, seq, Region(0, 0, problem.L, problem.W), CollisionIndex(), [],
                                search.n_max, deadline))
     else:
-        for order in config.orders:
-            seq = piece_sequence(problem, orients, order)
-            for f in config.strip_fracs:
-                for k in config.k_values:
-                    if search.done():
-                        return _finalize(problem, search.best)
-                    search.offer(_tiling_layout(problem, orients, seq, f, k, search))
+        _search_tiling(problem, orients, config, search)
     return _finalize(problem, search.best)
