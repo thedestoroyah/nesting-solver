@@ -93,7 +93,7 @@ python -m nesting bench  ITHackathon/train --out results.csv [--workers N]
 
 ### 5.4 Luồng của `solve`
 
-1. Đọc đầu vào, tính A_bộ và cận trên n_max = floor(L×W / A_bộ). Mảnh nào không vừa vải ở mọi góc trong tập góc thử thì thử thêm góc xoay theo đường chéo của tấm vải; vẫn không vừa thì trả danh sách rỗng.
+1. Đọc đầu vào, tính A_bộ và cận trên n_max = floor(L×W / A_bộ). Mảnh nào không vừa vải ở mọi góc trong tập góc thử thì quét góc trên [0, π) bước 0,25° và giữ 2 góc có khung bao nhỏ nhất (kèm bản xoay thêm π); vẫn không vừa thì trả danh sách rỗng.
 2. **Nhân bản khối**: thử các tổ hợp (bề rộng dải h ∈ {1500, 750, 500, …}, số bộ mỗi khối k ∈ {1, 2, 3}, thứ tự xếp, tập góc). Mỗi tổ hợp chạy Bottom-Left Fill rồi tìm kiếm cục bộ (đổi thứ tự, đổi góc) để thu ngắn khối. Bước nhân bản dời khối theo x một khoảng nhỏ nhất để hai bản sao không chồng hình nới. Khoảng này tìm bằng tìm kiếm nhị phân trên phép kiểm tra va chạm, nên các bản sao tự cài răng lược vào nhau nếu hình dạng cho phép. Xếp chồng các hàng theo y tương tự.
 3. **Lấp chỗ trống**: với bố cục tốt nhất, thử thêm từng bộ trọn vẹn vào phần đuôi và các khe, dùng mọi mảnh đã đặt làm chướng ngại.
 4. **Thuật toán anytime**: luôn giữ lời giải hợp lệ tốt nhất. Hạn nội bộ ~100 s (để dư so với 120 s), hết giờ thì trả kết quả tốt nhất.
@@ -159,6 +159,8 @@ Từ CSV của `bench` chạy với nhiều `config`: trích đặc trưng của
 - Profile (set_000000, 30 s): gần như toàn bộ thời gian nằm ở `STRtree.query` khi lấp chỗ trống trên cả tấm (~0,58 s/mảnh); tạo hình ứng viên chiếm ~1/4 thời gian của `_free`. Vì vậy solver giờ thử mọi cấu hình nhân bản trước (~0,2 s mỗi cấu hình) rồi mới lấp chỗ trống một lần.
 
 **Chạy lại sau khi sửa theo review (15/12)** (`results/checkpoint_tiling_bbox_after_fix.csv`): công thức nới mới an toàn ở mọi góc, lấp chỗ trống không còn bị patience chặn. Kết quả 30/30 hợp lệ, n trung bình 16,50 (2 file tăng, 26 bằng, 2 giảm), thời gian trung vị 48,3 s, lớn nhất 106,5 s. Vượt hạn 100 s tối đa 6,5 s; còn dư so với 120 s trên máy nhóm, nhưng máy chấm chậm hơn thì nên giảm `--time-limit`.
+
+**Sau khi sửa các lỗi Minor (15/12):** placer kiểm tra hạn giờ ở từng cột x. Trên 12 file với hạn 30 s, lần chạy lâu nhất là 30,2 s (vượt 0,2 s thay vì tới 6,5 s), 12/12 hợp lệ.
 
 **Quyết định:** giữ nhân bản khối làm nền, mặc định `angle_mode="bbox"`. Thời gian vượt hạn tối đa 5,4 s (một lần đặt mảnh không bị ngắt giữa chừng), nên giữ hạn mặc định 100 s để còn dư so với 120 s.
 

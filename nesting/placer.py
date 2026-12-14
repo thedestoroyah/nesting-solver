@@ -1,4 +1,6 @@
 """Đặt một mảnh theo kiểu Bottom-Left: vị trí hợp lệ có mép phải nhỏ nhất, rồi thấp nhất."""
+import math
+import time
 from dataclasses import dataclass
 from typing import Sequence
 
@@ -98,7 +100,7 @@ def _slide(o: Orientation, index: CollisionIndex, region: Region, x: float, y: f
 
 
 def _first_free(o: Orientation, region: Region, index: CollisionIndex,
-                obstacles: Sequence[Placed], x_limit: float) -> tuple[float, float] | None:
+                obstacles: Sequence[Placed], x_limit: float, deadline: float) -> tuple[float, float] | None:
     """Vị trí hợp lệ đầu tiên theo thứ tự x tăng rồi y tăng, không vượt x_limit."""
     bounds = np.array([b.bounds() for b in obstacles]).reshape(-1, 4)
     imin = o.inflated.min(axis=0)
@@ -110,6 +112,8 @@ def _first_free(o: Orientation, region: Region, index: CollisionIndex,
     if len(xs) == 0 or len(ys) == 0:
         return None
     for x in xs:
+        if time.monotonic() > deadline:
+            return None
         for start in range(0, len(ys), _CHUNK):
             chunk = ys[start:start + _CHUNK]
             free = _free(o, index, np.full(len(chunk), x), chunk)
@@ -122,7 +126,7 @@ def _first_free(o: Orientation, region: Region, index: CollisionIndex,
 
 
 def place_bottom_left(orients: Sequence[Orientation], region: Region, index: CollisionIndex,
-                      obstacles: Sequence[Placed]) -> Placed | None:
+                      obstacles: Sequence[Placed], deadline: float = math.inf) -> Placed | None:
     """Tìm vị trí đặt tốt nhất cho một mảnh trong region, tránh mọi hình nới trong index.
 
     Args:
@@ -130,16 +134,19 @@ def place_bottom_left(orients: Sequence[Orientation], region: Region, index: Col
         region: vùng chứa (hình chính xác phải nằm trọn bên trong).
         index: chỉ mục va chạm; hàm không thêm gì vào index.
         obstacles: các mảnh đã đặt (dùng để sinh vị trí ứng viên sát mép chúng).
+        deadline: mốc time.monotonic(); quá mốc thì dừng quét và trả None.
 
     Returns:
-        Placed có (x + width, y) nhỏ nhất, hoặc None nếu không đặt được.
+        Placed có (x + width, y) nhỏ nhất, hoặc None nếu không đặt được hoặc đã quá deadline.
     """
+    if time.monotonic() > deadline:
+        return None
     best: Placed | None = None
     best_key = (float("inf"), float("inf"))
     for o in orients:
         if o.width > region.x1 - region.x0 + _TOL or o.height > region.y1 - region.y0 + _TOL:
             continue
-        pos = _first_free(o, region, index, obstacles, best_key[0] - o.width)
+        pos = _first_free(o, region, index, obstacles, best_key[0] - o.width, deadline)
         if pos is None:
             continue
         x, y = _slide(o, index, region, *pos)

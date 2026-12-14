@@ -133,3 +133,12 @@ def test_large_circles_gap_violation_caught():    # r = 700, khe thật 0.5 mm, 
     pl = [Placement(1, "C", None, (700, 700)),
           Placement(1, "C", None, (700 + 1400.5 * math.cos(t), 700 + 1400.5 * math.sin(t)))]
     assert not verify(p, pl).valid
+
+
+def test_nan_circle_center_rejected():
+    assert not verify(prob_circle(5, qty=1), [Placement(1, "C", None, (float("nan"), 5.0))]).valid
+
+
+def test_nan_polygon_vertex_rejected_without_crash():
+    bad = Placement(1, "S", ((float("nan"), 0.0), (10.0, 0.0), (10.0, 10.0), (0.0, 10.0)), None)
+    assert not verify(prob_sq(qty=1), [bad]).valid

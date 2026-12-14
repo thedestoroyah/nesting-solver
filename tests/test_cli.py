@@ -34,3 +34,16 @@ def test_cli_bench_csv_columns(tmp_path, train_dir):
 def test_render_svg_has_all_pieces(example_problem):
     svg = render_svg(example_problem, EXAMPLE_N2)
     assert svg.startswith("<svg") and svg.count("<polygon") == 4 and svg.count("<circle") == 2
+
+
+def test_cli_solve_writes_empty_output_when_solver_crashes(tmp_path, example_json, monkeypatch):
+    import json
+
+    import nesting.cli as cli
+
+    def boom(*a, **kw):
+        raise RuntimeError("giả lập lỗi hình học")
+    monkeypatch.setattr(cli, "solve", boom)
+    out = tmp_path / "o.json"
+    assert cli.main(["solve", str(example_json), "-o", str(out)]) == 1
+    assert json.loads(out.read_text()) == {"placements": []}

@@ -78,6 +78,10 @@ def _check_piece(problem, idx, pl, pieces, errors, bad) -> _Shape | None:
             bad.add(pl.set_id)
             return None
         (cx, cy), r = pl.center, piece.radius
+        if not (math.isfinite(cx) and math.isfinite(cy)):
+            errors.append(f"{tag}: tọa độ tâm không phải số hữu hạn")
+            bad.add(pl.set_id)
+            return None
         if cx - r < lo or cy - r < lo or cx + r > hi_x or cy + r > hi_y:
             errors.append(f"{tag}: ra ngoài tấm vải")
             bad.add(pl.set_id)
@@ -87,6 +91,10 @@ def _check_piece(problem, idx, pl, pieces, errors, bad) -> _Shape | None:
         bad.add(pl.set_id)
         return None
     dst = np.asarray(pl.vertices, dtype=float)
+    if not np.isfinite(dst).all():
+        errors.append(f"{tag}: tọa độ đỉnh không phải số hữu hạn")
+        bad.add(pl.set_id)
+        return None
     if fit_rigid(np.asarray(piece.vertices, dtype=float), dst) > EPS:
         errors.append(f"{tag}: không phải bản xoay + dời của đa giác gốc")
         bad.add(pl.set_id)

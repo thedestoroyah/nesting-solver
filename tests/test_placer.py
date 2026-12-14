@@ -46,3 +46,10 @@ def test_translated_and_to_placement_circle():
     from nesting.placer import Placed
     p = Placed(make_orientation(PieceType("C", 1, None, 5.0), 0.0, 0.005, 4), 10, 20).translated(1, 2)
     assert p.to_placement(3).center == pytest.approx((16, 27)) and p.to_placement(3).set_id == 3
+
+
+def test_place_returns_none_after_deadline():
+    import time
+    p = place_bottom_left(orients_of(rect("A", 60, 80)), Region(0, 0, 6000, 1500), CollisionIndex(), [],
+                          deadline=time.monotonic() - 1)
+    assert p is None

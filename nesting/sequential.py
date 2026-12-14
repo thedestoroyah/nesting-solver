@@ -35,7 +35,7 @@ def _pack_one_set(orients, seq, region, index, pool, deadline) -> list[Placed] |
     for type_id in seq:
         if time.monotonic() > deadline:
             return None
-        p = place_bottom_left(orients[type_id], region, index, pool)
+        p = place_bottom_left(orients[type_id], region, index, pool, deadline)
         if p is None:
             return None
         index.add(p.exterior())

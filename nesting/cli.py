@@ -32,8 +32,15 @@ def _load_config(path, overrides: dict) -> SolverConfig:
 
 
 def _cmd_solve(args) -> int:
+    # Ghi sẵn lời giải rỗng (hợp lệ, n = 0) để solver có lỗi bất ngờ thì vẫn còn file đầu ra.
+    dump_placements([], args.output)
     problem = load_problem(args.input)
-    placements = solve(problem, _load_config(args.config, {}), args.time_limit)
+    config = _load_config(args.config, {})
+    try:
+        placements = solve(problem, config, args.time_limit)
+    except Exception as exc:  # lỗi bất kỳ trong lúc giải: giữ lời giải rỗng thay vì không có gì
+        print(f"lỗi khi giải, giữ lời giải rỗng: {exc!r}", file=sys.stderr)
+        return 1
     dump_placements(placements, args.output)
     return 0
 

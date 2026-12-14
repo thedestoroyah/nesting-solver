@@ -11,6 +11,8 @@ _ANGLE_TOL = 1e-9
 _FIT_TOL = 1e-9       # dung sai khi so kích thước mảnh với tấm vải
 _CIRCLE_SEGS = 32     # số cạnh của đa giác bao ngoài hình tròn
 _INFLATE_RETRIES = 5  # số lần nới thêm nếu đo lại vẫn thiếu khoảng d
+_SWEEP_STEP_DEG = 0.25  # bước quét góc cho mảnh chỉ vừa khi xoay chéo
+_SWEEP_KEEP = 2         # số góc quét giữ lại (mỗi góc kèm bản xoay thêm π)
 
 
 @dataclass(frozen=True, eq=False)
@@ -116,14 +118,19 @@ def make_orientation(piece: PieceType, theta: float, delta: float, quad_segs: in
                        inflate_exterior(exact, d, quad_segs), piece_area(piece))
 
 
-def _diagonal_angles(piece: PieceType, problem: Problem) -> list[float]:
-    """Hai góc đưa đường kính dài nhất của mảnh về hướng đường chéo tấm vải."""
+def _swept_angles(piece: PieceType, problem: Problem) -> list[float]:
+    """Quét góc trên [0, π) để tìm góc mà khung bao của mảnh vừa tấm vải (dùng khi các góc thường đều không vừa).
+
+    Trả tối đa _SWEEP_KEEP góc có khung bao nhỏ nhất, mỗi góc kèm bản xoay thêm π.
+    """
     hull = np.asarray(shapely.Polygon(piece.vertices).convex_hull.exterior.coords)[:-1]
-    diff = hull[:, None, :] - hull[None, :, :]
-    i, j = np.unravel_index(np.argmax((diff ** 2).sum(axis=2)), diff.shape[:2])
-    dx, dy = hull[j] - hull[i]
-    base = math.atan2(problem.W, problem.L) - math.atan2(dy, dx)
-    return [base, base + math.pi]
+    found = []
+    for t in np.radians(np.arange(0.0, 180.0, _SWEEP_STEP_DEG)):
+        w, h = np.ptp(rotate_points(hull, float(t)), axis=0)
+        if w <= problem.L and h <= problem.W:
+            found.append((w * h, float(t)))
+    best = [t for _, t in sorted(found)[:_SWEEP_KEEP]]
+    return best + [t + math.pi for t in best]
 
 
 def build_orientations(problem: Problem, mode: str, delta: float,
@@ -137,7 +144,7 @@ def build_orientations(problem: Problem, mode: str, delta: float,
         orients = [o for t in candidate_angles(piece, mode)
                    if fits(o := make_orientation(piece, t, delta, quad_segs))]
         if not orients and piece.vertices is not None:
-            orients = [o for t in _diagonal_angles(piece, problem)
+            orients = [o for t in _swept_angles(piece, problem)
                        if fits(o := make_orientation(piece, t, delta, quad_segs))]
         result[piece.id] = orients
     return result
