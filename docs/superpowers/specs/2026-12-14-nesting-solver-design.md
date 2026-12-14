@@ -144,6 +144,26 @@ Từ CSV của `bench` chạy với nhiều `config`: trích đặc trưng của
 
 **Luật quyết định:** nếu nhân bản khối không hơn xếp tuần tự trên phần lớn các file thì đảo vai trò: xếp tuần tự làm nền, nhân bản khối chỉ dùng khi nó thắng. Code bản thử nghiệm không giữ lại; chỉ giữ số liệu và bài học.
 
+**Kết quả (15/12):** chạy 30 file đầu tập train, hạn 100 s/file, 12 tiến trình song song trên máy 16 nhân. CSV nằm ở `results/checkpoint_*.csv`.
+
+| Cấu hình | Hợp lệ | n trung bình | n / cận trên | Thời gian trung vị | Thời gian lớn nhất |
+|---|---|---|---|---|---|
+| nhân bản khối, góc 90° | 30/30 | 16,23 | 0,706 | 28,0 s | 70,5 s |
+| nhân bản khối, góc bbox | 30/30 | 16,50 | 0,717 | 34,1 s | 97,6 s |
+| xếp tuần tự, góc 90° | 30/30 | 9,50 | 0,425 | 100,6 s | 102,3 s |
+| xếp tuần tự, góc bbox | 30/30 | 6,63 | 0,297 | 100,9 s | 105,4 s |
+
+- Nhân bản khối so với xếp tuần tự: thắng 27 / hòa 2 / thua 1 file (góc 90°), thắng 30 / 0 / 0 (góc bbox).
+- Góc bbox so với góc 90° (nhân bản khối): thắng 7 / hòa 18 / thua 5 file, trung bình thêm 0,27 bộ.
+- Xếp tuần tự trên cả tấm luôn chạy hết giờ: mỗi mảnh mất ~0,5 s khi tấm đã có vài trăm mảnh.
+- Profile (set_000000, 30 s): gần như toàn bộ thời gian nằm ở `STRtree.query` khi lấp chỗ trống trên cả tấm (~0,58 s/mảnh); tạo hình ứng viên chiếm ~1/4 thời gian của `_free`. Vì vậy solver giờ thử mọi cấu hình nhân bản trước (~0,2 s mỗi cấu hình) rồi mới lấp chỗ trống một lần.
+
+**Quyết định:** giữ nhân bản khối làm nền, mặc định `angle_mode="bbox"`. Thời gian vượt hạn tối đa 5,4 s (một lần đặt mảnh không bị ngắt giữa chừng), nên giữ hạn mặc định 100 s để còn dư so với 120 s.
+
+**Việc tiếp theo:**
+- Lấp chỗ trống nhanh hơn: chỉ quét vùng còn trống, không quét cả tấm.
+- Thử nhiều cách xếp chặt khối hơn, vì n / cận trên mới đạt ~0,72.
+
 ### 5.10 Phân công và lịch (đề xuất, nhóm tự chỉnh)
 
 | Người | Việc |
