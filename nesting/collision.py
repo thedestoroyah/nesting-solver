@@ -10,6 +10,9 @@ class CollisionIndex:
     def __init__(self) -> None:
         self._polys: list[shapely.Polygon] = []
         self._tree: STRtree | None = None
+        # Điểm bắt đầu quét x cho từng (hướng đặt, vùng): chỉ thêm hình thì vị trí trống đầu tiên
+        # không thể lùi về trái, nên lần quét sau bắt đầu từ đó. Xóa khi bỏ hình (truncate).
+        self.scan_start: dict[tuple, float] = {}
 
     @property
     def size(self) -> int:
@@ -24,6 +27,7 @@ class CollisionIndex:
         """Bỏ các hình thêm sau mốc size (dùng để hoàn tác một bộ đặt dở)."""
         del self._polys[size:]
         self._tree = None
+        self.scan_start.clear()
 
     def collides(self, candidates: np.ndarray) -> np.ndarray:
         """Mảng bool: True nếu ứng viên giao (kể cả chạm) với ít nhất một hình đã thêm."""

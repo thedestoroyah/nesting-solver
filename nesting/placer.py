@@ -104,6 +104,8 @@ def _first_free(o: Orientation, region: Region, index: CollisionIndex,
     imin = o.inflated.min(axis=0)
     step = max(_MIN_GRID, min(o.width, o.height) / _GRID_DIVISOR)
     xs = _axis_candidates(region.x0, min(region.x1 - o.width, x_limit), bounds[:, 2], imin[0], step)
+    key = (id(o), region)
+    xs = xs[xs >= index.scan_start.get(key, region.x0) - _TOL]
     ys = _axis_candidates(region.y0, region.y1 - o.height, bounds[:, 3], imin[1], step)
     if len(xs) == 0 or len(ys) == 0:
         return None
@@ -112,7 +114,10 @@ def _first_free(o: Orientation, region: Region, index: CollisionIndex,
             chunk = ys[start:start + _CHUNK]
             free = _free(o, index, np.full(len(chunk), x), chunk)
             if free.any():
+                index.scan_start[key] = float(x)
                 return float(x), float(chunk[np.argmax(free)])
+    if x_limit >= region.x1 - o.width:
+        index.scan_start[key] = float("inf")  # không còn chỗ nào cho hướng này
     return None
 
 

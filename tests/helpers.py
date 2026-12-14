@@ -64,3 +64,20 @@ def place_many(piece, count, region):
 def problem_of(piece, qty):
     from nesting.model import Problem
     return Problem(6000, 1500, (PieceType(piece.id, qty, piece.vertices, piece.radius),))
+
+
+def to_placements(sets):
+    return [p.to_placement(i) for i, s in enumerate(sets, start=1) for p in s]
+
+
+def run_pack(problem, region, max_sets, index=None, deadline=None):
+    import time
+
+    from nesting.collision import CollisionIndex
+    from nesting.geometry import build_orientations
+    from nesting.sequential import pack_sets, piece_sequence
+    orients = build_orientations(problem, "right", 0.005, 4)
+    seq = piece_sequence(problem, orients, "area_desc")
+    idx = CollisionIndex() if index is None else index
+    end = time.monotonic() + 60 if deadline is None else deadline
+    return pack_sets(orients, seq, region, idx, [], max_sets, end)
