@@ -59,23 +59,35 @@ def test_config_from_dict_and_id():
         config_from_dict({"bogus": 1})
 
 
-def test_tiling_tries_every_config_before_gap_fill(train_file, monkeypatch):
+def _count_calls(monkeypatch, name):
+    """Đếm số lần solver gọi hàm `name`; hàm thật vẫn chạy."""
     import nesting.solver as solver_mod
     calls = []
-    real = solver_mod.pack_module
-    monkeypatch.setattr(solver_mod, "pack_module", lambda *a, **kw: calls.append(1) or real(*a, **kw))
+    real = getattr(solver_mod, name)
+    monkeypatch.setattr(solver_mod, name, lambda *a, **kw: calls.append(1) or real(*a, **kw))
+    return calls
+
+
+def test_default_tries_both_angle_sets(train_file, monkeypatch):
+    calls = _count_calls(monkeypatch, "pack_module")
+    solve(load_problem(train_file), time_limit=40)
+    assert len(calls) == 2 * 2 * 2 * 3   # tập góc × k_values × orders × strip_fracs
+
+
+def test_gap_fill_tries_several_layouts(train_file, monkeypatch):
+    calls = _count_calls(monkeypatch, "pack_sets")
     p = load_problem(train_file)
-    solve(p, SolverConfig(angle_mode="right"), time_limit=20)
-    assert len(calls) == 2 * 3 * 3   # orders × strip_fracs × k_values
+    assert verify(p, solve(p, SolverConfig(angle_mode="right"), time_limit=15)).valid
+    assert len(calls) >= 3
 
 
-def test_gap_fill_runs_even_without_patience(train_file, monkeypatch):
-    import nesting.solver as solver_mod
-    calls = []
-    real = solver_mod.pack_sets
-    monkeypatch.setattr(solver_mod, "pack_sets", lambda *a, **kw: calls.append(1) or real(*a, **kw))
-    solve(load_problem(train_file), SolverConfig(angle_mode="right", patience_s=0.0), time_limit=10)
-    assert calls   # lấp chỗ trống chỉ bị chặn bởi deadline / cận trên, không bởi patience
+def test_gap_fill_keeps_its_time_share(train_dir, monkeypatch):
+    """Vòng xếp khối không được ăn hết giờ: file nặng với hạn ngắn vẫn phải tới bước lấp chỗ trống."""
+    calls = _count_calls(monkeypatch, "pack_sets")
+    p = load_problem(train_dir / "set_000321.json")
+    t = time.monotonic()
+    out = solve(p, time_limit=8)
+    assert time.monotonic() - t <= 10 and verify(p, out).n >= 1 and calls
 
 
 def test_dodecagons_keep_most_sets():             # reviewer: 482 bộ dựng ra, 480 bị bỏ vì khe < 1 mm

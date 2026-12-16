@@ -1,12 +1,13 @@
 """Điều phối solver: thử các cấu hình, giữ lời giải tốt nhất, dừng sớm, kiểm tra trước khi xuất."""
 import dataclasses
 import hashlib
+import itertools
 import json
 import time
 from dataclasses import dataclass
 
 from nesting.collision import CollisionIndex
-from nesting.geometry import build_orientations
+from nesting.geometry import Orientation, build_orientations
 from nesting.model import DEFAULT_DELTA, DEFAULT_QUAD_SEGS, Placement, Problem, upper_bound
 from nesting.placer import Placed, Region
 from nesting.sequential import pack_sets, piece_sequence
@@ -14,6 +15,9 @@ from nesting.tiling import pack_module, pair_modules, rotate_module, tile
 from nesting.verify import verify
 
 STRATEGIES = ("tiling", "sequential")
+_ANGLE_SETS = {"both": ("right", "bbox")}   # "bbox" chứa "right", nhưng BLF tham lam nên mỗi tập góc thắng ở file khác nhau
+_TILE_FRAC = 0.6    # phần hạn giờ tối đa cho việc xếp và nhân bản khối; còn lại để lấp chỗ trống
+_FILL_SHARE = 3     # mỗi bố cục được lấp tối đa 1/3 thời gian còn lại, để bố cục sau vẫn có lượt
 
 
 @dataclass(frozen=True)
@@ -21,11 +25,10 @@ class SolverConfig:
     """Các "núm vặn" của solver; lớp AI ở chung kết sẽ chọn các giá trị này."""
 
     strategy: str = "tiling"
-    angle_mode: str = "bbox"
+    angle_mode: str = "both"                   # "right" | "bbox" | "both" (thử lần lượt cả hai tập góc)
     strip_fracs: tuple[int, ...] = (1, 2, 3)   # bề rộng dải h = W / f
-    k_values: tuple[int, ...] = (1, 2, 3)      # số bộ trong một khối
+    k_values: tuple[int, ...] = (1, 2)         # số bộ trong một khối; k = 3 tốn nửa thời gian mà không thêm bộ
     orders: tuple[str, ...] = ("area_desc", "length_desc")
-    patience_s: float = 20.0                   # dừng nếu quá thời gian này không tăng được n
     delta: float = DEFAULT_DELTA
     quad_segs: int = DEFAULT_QUAD_SEGS
     alternate: bool = True                     # thử thêm khối đôi: khối + khối xoay 180° (xếp đầu đuôi)
@@ -51,55 +54,66 @@ def config_id(cfg: SolverConfig) -> str:
 
 
 class _Search:
-    """Giữ lời giải tốt nhất và điều kiện dừng (hết giờ, đạt cận trên, hết kiên nhẫn)."""
+    """Giữ lời giải tốt nhất và điều kiện dừng (hết giờ hoặc đạt cận trên).
 
-    def __init__(self, n_max: int, deadline: float, patience_s: float) -> None:
+    Không dừng sớm khi lâu không cải thiện: đề xếp hạng theo tổng WA, thời gian chỉ tính khi hai tổng bằng nhau.
+    """
+
+    def __init__(self, n_max: int, deadline: float) -> None:
         self.best: list[list[Placed]] = []
-        self.n_max, self.deadline, self.patience_s = n_max, deadline, patience_s
-        self.last_improve = time.monotonic()
+        self.n_max, self.deadline = n_max, deadline
 
     def offer(self, sets: list[list[Placed]]) -> None:
         if len(sets) > len(self.best):
-            self.best, self.last_improve = sets, time.monotonic()
+            self.best = sets
 
     def done(self) -> bool:
-        now = time.monotonic()
-        # Patience chỉ tính khi đã có lời giải, để luôn thử ít nhất một cấu hình.
-        return (len(self.best) >= self.n_max or now > self.deadline
-                or (bool(self.best) and now - self.last_improve > self.patience_s))
+        return len(self.best) >= self.n_max or time.monotonic() > self.deadline
 
 
-def _search_tiling(problem, orients, config: SolverConfig, search: _Search) -> None:
-    """Thử mọi tổ hợp (order, f, k) chỉ bằng nhân bản khối (nhanh), rồi lấp chỗ trống cho bố cục tốt nhất.
+@dataclass(frozen=True, eq=False)
+class _Layout:
+    """Một tấm vải đã nhân bản khối, kèm những gì cần để lấp chỗ trống tiếp."""
 
-    Lấp chỗ trống trên cả tấm chậm hơn nhân bản hàng trăm lần (đo ở Task 9), nên chỉ làm một lần ở cuối.
-    """
-    best: tuple[list[list[Placed]], CollisionIndex, list[str]] | None = None
-    for order in config.orders:
+    sets: list[list[Placed]]
+    index: CollisionIndex
+    orients: dict[str, list[Orientation]]
+    seq: list[str]
+
+
+def _tile_layouts(problem: Problem, orient_sets, config: SolverConfig, search: _Search,
+                  tile_deadline: float) -> list[_Layout]:
+    """Thử mọi cấu hình (k, order, f, tập góc), khối nhỏ trước vì rẻ; trả mọi bố cục dựng được."""
+    layouts: list[_Layout] = []
+    for k, order, f, orients in itertools.product(config.k_values, config.orders, config.strip_fracs, orient_sets):
+        # Chưa có bố cục nào thì được dùng tới hạn cuối, để luôn cố có ít nhất một lời giải.
+        limit = tile_deadline if layouts else search.deadline
+        if search.done() or time.monotonic() > limit:
+            break
         seq = piece_sequence(problem, orients, order)
-        for f in config.strip_fracs:
-            for k in config.k_values:
-                if search.done():
-                    break
-                module = pack_module(orients, seq, k, problem.W / f, problem.L, search.deadline)
-                if module is None:
-                    continue
-                tries = [module]
-                if config.alternate and (rot := rotate_module(module, orients)) is not None:
-                    tries += pair_modules(module, rot, problem.L, problem.W, search.deadline)
-                for m in tries:
-                    sets, index = tile(m, problem.L, problem.W, search.deadline)
-                    if best is None or len(sets) > len(best[0]):
-                        best = (sets, index, seq)
-                    search.offer(sets)
-    # Chỉ deadline và cận trên chặn bước lấp chỗ trống; patience chỉ cắt việc thử thêm cấu hình.
-    if best is None or len(search.best) >= search.n_max or time.monotonic() > search.deadline:
-        return
-    sets, index, seq = best
-    obstacles = [p for s in sets for p in s]
-    extra = pack_sets(orients, seq, Region(0, 0, problem.L, problem.W), index, obstacles,
-                      search.n_max - len(sets), search.deadline)
-    search.offer(sets + extra)
+        module = pack_module(orients, seq, k, problem.W / f, problem.L, limit)
+        if module is None:
+            continue
+        tries = [module]
+        if config.alternate and (rot := rotate_module(module, orients)) is not None:
+            tries += pair_modules(module, rot, problem.L, problem.W, search.deadline)
+        for m in tries:
+            sets, index = tile(m, problem.L, problem.W, search.deadline)
+            search.offer(sets)
+            layouts.append(_Layout(sets, index, orients, seq))
+    return layouts
+
+
+def _fill_layouts(problem: Problem, layouts: list[_Layout], search: _Search) -> None:
+    """Lấp chỗ trống lần lượt các bố cục, nhiều bộ trước, cho đến khi hết giờ hoặc đạt cận trên."""
+    for lay in sorted(layouts, key=lambda lay: -len(lay.sets)):
+        if search.done():
+            return
+        now = time.monotonic()
+        extra = pack_sets(lay.orients, lay.seq, Region(0, 0, problem.L, problem.W), lay.index,
+                          [p for s in lay.sets for p in s], search.n_max - len(lay.sets),
+                          now + (search.deadline - now) / _FILL_SHARE)
+        search.offer(lay.sets + extra)
 
 
 def _finalize(problem: Problem, sets: list[list[Placed]]) -> list[Placement]:
@@ -134,14 +148,17 @@ def solve(problem: Problem, config: SolverConfig = SolverConfig(), time_limit: f
     deadline = time.monotonic() + time_limit
     if not problem.pieces:
         return []
-    orients = build_orientations(problem, config.angle_mode, config.delta, config.quad_segs)
-    if any(not v for v in orients.values()):
+    orient_sets = [build_orientations(problem, mode, config.delta, config.quad_segs)
+                   for mode in _ANGLE_SETS.get(config.angle_mode, (config.angle_mode,))]
+    if any(not v for orients in orient_sets for v in orients.values()):
         return []
-    search = _Search(upper_bound(problem), deadline, config.patience_s)
+    search = _Search(upper_bound(problem), deadline)
     if config.strategy == "sequential":
+        orients = orient_sets[0]
         seq = piece_sequence(problem, orients, config.orders[0])
         search.offer(pack_sets(orients, seq, Region(0, 0, problem.L, problem.W), CollisionIndex(), [],
                                search.n_max, deadline))
     else:
-        _search_tiling(problem, orients, config, search)
+        layouts = _tile_layouts(problem, orient_sets, config, search, deadline - (1 - _TILE_FRAC) * time_limit)
+        _fill_layouts(problem, layouts, search)
     return _finalize(problem, search.best)
