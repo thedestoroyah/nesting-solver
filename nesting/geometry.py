@@ -1,6 +1,7 @@
 """Hình học của mảnh: xoay, hình nới an toàn, tập góc thử và các hướng đặt (Orientation)."""
 import math
 from dataclasses import dataclass
+from functools import cached_property
 
 import numpy as np
 import shapely
@@ -12,6 +13,7 @@ _FIT_TOL = 1e-9       # dung sai khi so kích thước mảnh với tấm vải
 _CIRCLE_SEGS = 32     # số cạnh của đa giác bao ngoài hình tròn
 _INFLATE_RETRIES = 5  # số lần nới thêm nếu đo lại vẫn thiếu khoảng d
 _SWEEP_STEP_DEG = 0.25  # bước quét góc cho mảnh chỉ vừa khi xoay chéo
+_PROBES = 32            # số điểm dò trên viền, và số điểm dò (xấp xỉ) trong lòng hình nới
 _SWEEP_KEEP = 2         # số góc quét giữ lại (mỗi góc kèm bản xoay thêm π)
 
 
@@ -32,6 +34,18 @@ class Orientation:
     height: float
     inflated: np.ndarray
     area: float
+
+    @cached_property
+    def probes(self) -> np.ndarray:
+        """Các điểm (p, 2) thuộc hình nới (đều trên viền + lưới bên trong), cho CollisionIndex.surely_hits."""
+        poly = shapely.Polygon(self.inflated)
+        ring = shapely.get_coordinates(shapely.line_interpolate_point(
+            poly.exterior, np.arange(_PROBES) / _PROBES, normalized=True))
+        step = math.sqrt(poly.area / _PROBES)
+        lo, hi = self.inflated.min(axis=0), self.inflated.max(axis=0)
+        grid = np.stack(np.meshgrid(np.arange(lo[0] + step / 2, hi[0], step),
+                                    np.arange(lo[1] + step / 2, hi[1], step)), axis=-1).reshape(-1, 2)
+        return np.vstack([ring, grid[shapely.contains_xy(poly, grid)]])
 
 
 def _cos_sin(theta: float) -> tuple[float, float]:

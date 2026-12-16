@@ -13,7 +13,8 @@ from nesting.model import Placement
 
 _CHUNK = 256          # số vị trí ứng viên kiểm tra mỗi lô
 _SLIDE_ROUNDS = 3     # số lượt đẩy sát trái/xuống
-_SLIDE_STEPS = 20     # số vòng tìm kiếm nhị phân mỗi lần đẩy
+_SLIDE_STEPS = 20     # số bước chia đôi mỗi lần đẩy
+_SLIDE_BATCH = 4      # số bước chia đôi gộp trong một lô (phải là ước của _SLIDE_STEPS)
 _GRID_DIVISOR = 3.0   # bước lưới = cạnh ngắn của mảnh / hệ số này
 _MIN_GRID = 1.0       # bước lưới nhỏ nhất (mm)
 _TOL = 1e-9
@@ -68,23 +69,40 @@ def _axis_candidates(start: float, stop: float, edges, offset: float, step: floa
 
 
 def _free(o: Orientation, index: CollisionIndex, xs: np.ndarray, ys: np.ndarray) -> np.ndarray:
+    """Mảng bool: vị trí nào không va chạm. Lọc bằng lưới ô trước (~99% ứng viên va chạm), còn lại kiểm tra chính xác."""
     offsets = np.column_stack([xs, ys])
-    return ~index.collides(shapely.polygons(o.inflated[None] + offsets[:, None]))
+    free = ~index.surely_hits(o.probes, offsets)
+    if free.any():
+        free[free] = ~index.collides(shapely.polygons(o.inflated[None] + offsets[free][:, None]))
+    return free
 
 
-def _free_at(o: Orientation, index: CollisionIndex, x: float, y: float) -> bool:
-    return bool(_free(o, index, np.array([x]), np.array([y]))[0])
+def _bisect_tree(lo: float, hi: float, levels: int) -> list[float]:
+    """Mọi điểm giữa có thể gặp trong `levels` bước chia đôi, xếp kiểu heap (con của i là 2i+1, 2i+2)."""
+    spans, mids = [(lo, hi)], []
+    for i in range(2 ** levels - 1):
+        a, b = spans[i]
+        m = (a + b) / 2
+        mids.append(m)
+        spans += [(a, m), (m, b)]
+    return mids
 
 
 def _slide_axis(o: Orientation, index: CollisionIndex, x: float, y: float, axis: int, edge: float) -> float:
     """Tọa độ nhỏ nhất (theo trục axis) còn hợp lệ, tìm nhị phân giữa mép vùng và vị trí hiện tại."""
-    at = (lambda v: _free_at(o, index, v, y)) if axis == 0 else (lambda v: _free_at(o, index, x, v))
-    if at(edge):
+    def at(vals: list[float]) -> np.ndarray:
+        v = np.array(vals)
+        return _free(o, index, v, np.full(len(v), y)) if axis == 0 else _free(o, index, np.full(len(v), x), v)
+
+    if at([edge])[0]:
         return edge
     lo, hi = edge, (x if axis == 0 else y)
-    for _ in range(_SLIDE_STEPS):
-        mid = (lo + hi) / 2
-        lo, hi = (lo, mid) if at(mid) else (mid, hi)
+    # Hỏi gộp mọi điểm giữa của vài bước liền nhau trong một lô: cùng kết quả với chia đôi từng bước, ít lần gọi hơn.
+    for _ in range(_SLIDE_STEPS // _SLIDE_BATCH):
+        mids = _bisect_tree(lo, hi, _SLIDE_BATCH)
+        free, i = at(mids), 0
+        while i < len(mids):
+            lo, hi, i = (lo, mids[i], 2 * i + 1) if free[i] else (mids[i], hi, 2 * i + 2)
     return hi
 
 

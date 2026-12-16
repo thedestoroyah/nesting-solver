@@ -53,3 +53,38 @@ def test_place_returns_none_after_deadline():
     p = place_bottom_left(orients_of(rect("A", 60, 80)), Region(0, 0, 6000, 1500), CollisionIndex(), [],
                           deadline=time.monotonic() - 1)
     assert p is None
+
+
+def test_surely_hits_never_rejects_a_free_position():
+    """Bộ lọc lưới ô chỉ được loại vị trí thật sự va chạm (so với kiểm tra chính xác), và phải loại được phần lớn."""
+    l_placed, sq = place_at(L_SHAPE_100, 30.3, 40.7), orients_of(rect("S", 30, 30))[0]
+    idx = index_with(l_placed)
+    offsets = np.random.default_rng(0).uniform(-40, 160, size=(4000, 2))
+    exact = idx.collides(shapely.polygons(sq.inflated[None] + offsets[:, None]))
+    sure = idx.surely_hits(sq.probes, offsets)
+    assert not (sure & ~exact).any()
+    assert sure.sum() >= 0.6 * exact.sum()
+
+
+def test_surely_hits_follows_truncate():
+    idx, probe, at_50 = CollisionIndex(), np.array([[5.0, 5.0]]), np.array([[50.0, 50.0]])
+    idx.add(SQ_AT_0)
+    idx.add(SQ_AT_50)
+    assert idx.surely_hits(probe, at_50)[0]
+    idx.truncate(1)
+    assert not idx.surely_hits(probe, at_50)[0]
+    idx.add(SQ_AT_50)
+    assert idx.surely_hits(probe, at_50)[0]
+
+
+def test_probes_lie_inside_inflated_shape():
+    o = place_at(L_SHAPE_100, 0, 0).orient
+    poly = shapely.Polygon(o.inflated).buffer(1e-9)
+    assert len(o.probes) >= 16 and shapely.covers(poly, shapely.points(o.probes)).all()
+
+
+def test_placer_result_unchanged_by_grid_filter(monkeypatch):
+    region = Region(0, 0, 600, 300)
+    fast = [(p.x, p.y, p.orient.theta) for p in place_many(rect("A", 61, 83), 12, region)]
+    monkeypatch.setattr(CollisionIndex, "surely_hits", lambda self, probes, offs: np.zeros(len(offs), dtype=bool))
+    assert fast == [(p.x, p.y, p.orient.theta) for p in place_many(rect("A", 61, 83), 12, region)]
