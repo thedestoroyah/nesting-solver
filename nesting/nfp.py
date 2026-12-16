@@ -38,6 +38,17 @@ def _trajectories(p: np.ndarray, q: np.ndarray) -> np.ndarray:
     return np.stack([p[ei], np.roll(p, -1, axis=0)[ei]], axis=1) + q[vi][:, None]
 
 
+def _segments(a: np.ndarray, b: np.ndarray) -> np.ndarray:
+    """Mọi đoạn quỹ đạo của b quanh a; hai viền phải ngược chiều kim đồng hồ."""
+    segs = np.concatenate([_trajectories(a, -b), _trajectories(-b, a)])
+    return segs[np.abs(segs[:, 0] - segs[:, 1]).max(axis=1) > 1e-9]
+
+
+def is_exact(a: np.ndarray, b: np.ndarray) -> bool:
+    """True nếu cặp viền này đủ đơn giản để nfp tính chính xác thay vì dùng bao lồi."""
+    return len(_segments(_ccw(a), _ccw(b))) <= _MAX_SEGS
+
+
 def thinned(p: np.ndarray) -> tuple[np.ndarray, float]:
     """Viền gọn để tính NFP: bỏ đỉnh trùng nhau, và bớt đỉnh nếu viền quá dày điểm (rập số hóa).
 
@@ -70,14 +81,13 @@ def nfp(a: np.ndarray, b: np.ndarray) -> shapely.Geometry:
         sai số làm tròn, thì trả NFP của hai bao lồi.
     """
     a, b = _ccw(a), _ccw(b)
-    segs = np.concatenate([_trajectories(a, -b), _trajectories(-b, a)])
-    segs = segs[np.abs(segs[:, 0] - segs[:, 1]).max(axis=1) > 1e-9]
+    segs = _segments(a, b)
     if len(segs) > _MAX_SEGS:
         return _hull_nfp(a, b)
     faces = shapely.get_parts(shapely.polygonize([shapely.union_all(shapely.linestrings(segs))]))
     merged = shapely.union_all(faces)
     box = [*(a.min(axis=0) - b.max(axis=0)), *(a.max(axis=0) - b.min(axis=0))]   # khung bao đúng của a ⊕ (−b)
-    if not np.allclose(shapely.bounds(merged), box, rtol=0, atol=_MIN_EDGE):     # hở viền thì thiếu vùng hoặc rỗng (nan)
+    if not np.allclose(shapely.bounds(merged), box, rtol=0, atol=_MIN_EDGE):   # viền hở: thiếu vùng hoặc rỗng (nan)
         return _hull_nfp(a, b)
     outer = shapely.Polygon(shapely.get_exterior_ring(max(shapely.get_parts(merged), key=shapely.area)))
     # Mỗi vùng hoặc chồng hết hoặc trống hết, nên chỉ cần đặt thử b tại một điểm bên trong.

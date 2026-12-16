@@ -6,6 +6,7 @@ import pytest
 from helpers import rect, regular_polygon
 from nesting.io import load_problem
 from nesting.model import PieceType, Problem
+from nesting.placer import place_bottom_left
 from nesting.solver import SolverConfig, config_from_dict, config_id, solve
 from nesting.verify import verify
 
@@ -69,10 +70,34 @@ def _count_calls(monkeypatch, name):
     return calls
 
 
-def test_default_tries_both_angle_sets_and_both_placers(train_file, monkeypatch):
-    calls = _count_calls(monkeypatch, "pack_module")
-    solve(load_problem(train_file), time_limit=40)
-    assert len(calls) == 2 * 2 * 2 * 2 * 3   # placer × tập góc × k_values × orders × strip_fracs
+def test_default_tries_every_combination_with_blf_first(train_file, monkeypatch):
+    """Thay pack_module bằng bản giả trả None ngay, để số cấu hình không phụ thuộc máy nhanh hay chậm."""
+    import nesting.solver as solver_mod
+    places = []
+    monkeypatch.setattr(solver_mod, "pack_module", lambda *args: places.append(args[-1]))
+    assert solve(load_problem(train_file), time_limit=40) == []
+    assert len(places) == 2 * 2 * 2 * 2 * 3   # placer × tập góc × k_values × orders × strip_fracs
+    assert places[0] is place_bottom_left and places[1] is not place_bottom_left
+
+
+def test_jagged_problem_uses_only_blf_and_tries_each_combination_once(monkeypatch):
+    """Viền quá lởm chởm thì NFP không chính xác: bỏ hẳn NFP, không chạy BLF hai lần cho cùng một cấu hình."""
+    import nesting.solver as solver_mod
+    spikes = tuple((r * math.cos(i * math.pi / 64), r * math.sin(i * math.pi / 64))
+                   for i, r in enumerate([100.0, 50.0] * 64))
+    places = []
+    monkeypatch.setattr(solver_mod, "pack_module", lambda *args: places.append(args[-1]))
+    solve(Problem(6000, 1500, (PieceType("GAI", 1, spikes, None), rect("R", 60, 80))), time_limit=40)
+    assert len(places) == 2 * 2 * 2 * 3 and set(places) == {place_bottom_left}
+
+
+def test_sequential_uses_first_configured_placer(example_problem, monkeypatch):
+    import nesting.placer_nfp as placer_nfp
+    calls = []
+    real = placer_nfp.NfpPlacer.place
+    monkeypatch.setattr(placer_nfp.NfpPlacer, "place", lambda self, *a: calls.append(1) or real(self, *a))
+    out = solve(example_problem, SolverConfig(strategy="sequential", angle_mode="right", placers=("nfp",)), time_limit=3)
+    assert calls and verify(example_problem, out).valid
 
 
 def test_blf_gives_first_layout_even_if_nfp_never_finishes(example_problem, monkeypatch):

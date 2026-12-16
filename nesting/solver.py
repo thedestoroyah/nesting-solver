@@ -32,7 +32,7 @@ class SolverConfig:
     k_values: tuple[int, ...] = (1, 2)         # số bộ trong một khối; k = 3 tốn nửa thời gian mà không thêm bộ
     orders: tuple[str, ...] = ("area_desc", "length_desc")
     # BLF đứng trước để luôn có lời giải an toàn, kể cả khi NFP quá chậm với một đề lạ.
-    placers: tuple[str, ...] = ("blf", "nfp")  # cách đặt mảnh khi xếp khối, thử lần lượt
+    placers: tuple[str, ...] = ("blf", "nfp")  # cách đặt mảnh khi xếp khối, thử lần lượt (sequential: chỉ dùng cái đầu)
     fill_placer: str = "nfp"                   # cách đặt mảnh khi lấp chỗ trống
     delta: float = DEFAULT_DELTA
     quad_segs: int = DEFAULT_QUAD_SEGS
@@ -111,7 +111,7 @@ def _tile_layouts(problem: Problem, orient_sets, config: SolverConfig, places, s
 
 
 def _fill_layouts(problem: Problem, layouts: list[_Layout], search: _Search, place) -> None:
-    """Lấp chỗ trống (bằng hàm đặt mảnh place) lần lượt các bố cục, nhiều bộ trước, đến khi hết giờ hoặc đạt cận trên."""
+    """Lấp chỗ trống (đặt mảnh bằng place) lần lượt các bố cục, nhiều bộ trước, đến khi hết giờ hoặc đạt cận trên."""
     for lay in sorted(layouts, key=lambda lay: -len(lay.sets)):
         if search.done():
             return
@@ -161,14 +161,17 @@ def solve(problem: Problem, config: SolverConfig = SolverConfig(), time_limit: f
     if any(not v for orients in orient_sets for v in orients.values()):
         return []
     search = _Search(upper_bound(problem), deadline)
+    nfp_placer = NfpPlacer(config.delta, config.quad_segs)
+    # Đề quá lởm chởm thì NFP vừa chậm vừa không chính xác: dùng BLF thay chỗ, và không thử BLF hai lần.
+    nfp_place = nfp_placer.place if nfp_placer.handles(orient_sets[0]) else place_bottom_left
+    place_by = {"blf": place_bottom_left, "nfp": nfp_place}
+    places = list(dict.fromkeys(place_by[name] for name in config.placers))
     if config.strategy == "sequential":
         orients = orient_sets[0]
         seq = piece_sequence(problem, orients, config.orders[0])
         search.offer(pack_sets(orients, seq, Region(0, 0, problem.L, problem.W), CollisionIndex(), [],
-                               search.n_max, deadline))
+                               search.n_max, deadline, places[0]))
     else:
-        place_by = {"blf": place_bottom_left, "nfp": NfpPlacer(config.delta, config.quad_segs).place}
-        layouts = _tile_layouts(problem, orient_sets, config, [place_by[name] for name in config.placers], search,
-                                deadline - (1 - _TILE_FRAC) * time_limit)
+        layouts = _tile_layouts(problem, orient_sets, config, places, search, deadline - (1 - _TILE_FRAC) * time_limit)
         _fill_layouts(problem, layouts, search, place_by[config.fill_placer])
     return _finalize(problem, search.best)

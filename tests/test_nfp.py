@@ -7,13 +7,14 @@ import pytest
 import shapely
 
 import nesting.placer_nfp as placer_nfp
-from helpers import far_future, index_with, orients_of, place_at, problem_of, rect, rect_pts, to_placements
+from helpers import (far_future, index_with, orients_of, place_at, problem_of, rect, rect_pts, regular_polygon,
+                     to_placements)
 from nesting.collision import CollisionIndex
 from nesting.geometry import build_orientations, rotate_points
 from nesting.io import load_problem
 from nesting.model import DEFAULT_DELTA, DEFAULT_QUAD_SEGS, PieceType, Problem
 from nesting.nfp import nfp, thinned
-from nesting.placer import Region, place_bottom_left
+from nesting.placer import Placed, Region, place_bottom_left
 from nesting.placer_nfp import NfpPlacer
 from nesting.sequential import pack_sets, piece_sequence
 from nesting.solver import SolverConfig, solve
@@ -136,6 +137,22 @@ def test_placer_uses_cavity_of_densely_sampled_piece(jitter):
     assert got is not None and 20 < got.x < 52 and 20 < got.y < 52
 
 
+def polygon_piece(points, id_="P"):
+    return PieceType(id_, 1, tuple((float(x), float(y)) for x, y in points), None)
+
+
+def test_handles_tells_jagged_outlines_from_ordinary_ones(train_dir):
+    """Chỉ đề có viền quá lởm chởm mới bị từ chối; rập train, viền trơn 256 điểm và hình tròn thì không."""
+    def handles(*pieces):
+        return new_placer().handles(build_orientations(Problem(6000, 1500, pieces), "right", DEFAULT_DELTA,
+                                                       DEFAULT_QUAD_SEGS))
+    smooth = [polygon_piece(dense(L_SHAPE), "L"), polygon_piece(regular_polygon(256, 100), "G"),
+              PieceType("C", 1, None, 40.0)]
+    assert handles(*smooth)
+    assert not handles(*smooth, polygon_piece(comb(63, 500, 200), "RANG_LUOC"))
+    assert all(handles(*load_problem(train_dir / f"set_{i:06d}.json").pieces) for i in range(0, 1000, 50))
+
+
 def test_placer_puts_small_piece_into_hollow():
     l_placed = place_at(L_SHAPE, 0, 0)
     sq = new_placer().place(orients_of(rect("S", 30, 30)), Region(0, 0, 100, 100), index_with(l_placed), [l_placed])
@@ -196,6 +213,18 @@ def test_deadline_is_checked_between_nfp_computations(monkeypatch):
     start = time.monotonic()
     new_placer().place(orients_of(rect("A", 60, 80)), Region(0, 0, 6000, 1500), index_with(*placed), placed, start + 0.1)
     assert time.monotonic() - start < 0.5
+
+
+def test_crowded_sheet_stops_soon_after_deadline():
+    """Tấm đã có 4000 mảnh: phép trừ NFP phải chia lô để dừng được, không chạy thêm cả giây sau khi hết giờ."""
+    circle_like = place_at(regular_polygon(60, 17), 0, 0).orient
+    placed = [Placed(circle_like, 36.0 * i, 36.0 * j) for i in range(100) for j in range(40)]
+    index, orients = index_with(*placed), orients_of(PieceType("Y", 1, regular_polygon(60, 17), None))
+    placer = new_placer()
+    placer.place(orients, Region(0, 0, 100, 100), CollisionIndex(), placed[:1])   # tính sẵn NFP, chỉ đo phần trừ
+    start = time.monotonic()
+    assert placer.place(orients, Region(0, 0, 6000, 1500), index, placed, start + 0.1) is None
+    assert time.monotonic() - start < 0.25
 
 
 def test_geos_error_falls_back_to_blf(monkeypatch):

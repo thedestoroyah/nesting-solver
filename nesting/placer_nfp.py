@@ -2,6 +2,7 @@
 import math
 import time
 import warnings
+from itertools import combinations_with_replacement
 from typing import Sequence
 
 import numpy as np
@@ -10,13 +11,15 @@ import shapely
 from nesting.collision import CollisionIndex
 from nesting.geometry import Orientation, circle_exterior, inflate_distance, rotate_points
 from nesting.model import GAP
-from nesting.nfp import nfp, thinned
+from nesting.nfp import is_exact, nfp, thinned
 from nesting.placer import Placed, Region, _free, place_bottom_left
 
 _SLACK = 0.005    # mm: khe dư để sai số làm tròn của NFP không làm hai hình nới chạm nhau
 _TOL = 1e-9
 _PAD = 1e-7       # nới vùng suy biến (mảnh vừa khít) để phép trừ vẫn có diện tích; tọa độ được kẹp lại sau
 _CHUNK = 16       # số đỉnh ứng viên kiểm tra chính xác mỗi lô
+_TEST_ANGLE = 1.0   # rad: góc lẻ để các cạnh không song song, vì cạnh song song làm số đoạn tăng gấp đôi giả tạo
+_BATCH = 200      # số mảnh trừ NFP mỗi lô: tổng thời gian như trừ một lần, nhưng dừng được giữa chừng khi hết giờ
 
 
 def _outline(o: Orientation) -> np.ndarray:
@@ -41,6 +44,11 @@ class NfpPlacer:
             self._shapes[o.type_id] = thinned(rotate_points(pts - pts[0], -o.theta))
         return self._shapes[o.type_id]
 
+    def handles(self, orients: dict[str, list[Orientation]]) -> bool:
+        """False nếu đề có cặp mảnh quá lởm chởm để tính NFP chính xác; khi đó chỉ nên dùng BLF."""
+        shapes = [self._shape(options[0])[0] for options in orients.values()]
+        return all(is_exact(a, rotate_points(b, _TEST_ANGLE)) for a, b in combinations_with_replacement(shapes, 2))
+
     def _nfp_around(self, p: Placed, o: Orientation) -> shapely.Geometry:
         """Vùng cấm cho góc dưới-trái của o do mảnh p gây ra; NFP chỉ tính một lần cho mỗi góc tương đối."""
         a = p.orient
@@ -62,9 +70,11 @@ class NfpPlacer:
         if free is None:
             free = shapely.box(region.x0 - _PAD, region.y0 - _PAD,
                                region.x1 - o.width + _PAD, region.y1 - o.height + _PAD)
-        if len(obstacles) > done and not free.is_empty:
+        for start in range(done, len(obstacles), _BATCH):
+            if free.is_empty:
+                break
             banned = []
-            for p in obstacles[done:]:
+            for p in obstacles[start:start + _BATCH]:
                 if time.monotonic() > deadline:
                     return None
                 banned.append(self._nfp_around(p, o))
