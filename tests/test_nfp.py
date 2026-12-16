@@ -1,5 +1,6 @@
 import math
 import time
+import warnings
 
 import numpy as np
 import pytest
@@ -15,6 +16,7 @@ from nesting.nfp import nfp, thinned
 from nesting.placer import Region, place_bottom_left
 from nesting.placer_nfp import NfpPlacer
 from nesting.sequential import pack_sets, piece_sequence
+from nesting.solver import SolverConfig, solve
 from nesting.verify import verify
 
 L_SHAPE = [(0, 0), (100, 0), (100, 20), (20, 20), (20, 100), (0, 100)]
@@ -87,6 +89,27 @@ def test_comb_pair_is_fast_and_conservative():
     assert shapely.contains(shapely.buffer(region, 1e-6), shapely.points(t))[overlap].all()
 
 
+@pytest.mark.parametrize("offset", [0.0, 1e-10, 1e-6])
+def test_repeated_vertices_never_break_nfp(offset):
+    """Đỉnh trùng hoặc gần trùng có cạnh với hướng vô nghĩa, từng làm hàm ném ValueError và solver sập."""
+    a, b = np.array(L_SHAPE, float), np.array(rect_pts(30, 30))
+    exact = nfp(a, b)
+    for i in range(len(a)):
+        for shift in ((offset, 0), (0, offset), (-offset, offset)):
+            region = nfp(np.insert(a, i, a[i] + shift, axis=0), np.vstack([b, b[:1] + offset]))
+            assert shapely.covers(shapely.buffer(region, 1e-3), exact)
+
+
+def test_solve_accepts_outline_with_repeated_closing_vertex():
+    """Viền lặp lại đỉnh đầu ở cuối là cách ghi đa giác hay gặp; kết quả phải như khi không lặp."""
+    closed = tuple((float(x), float(y)) for x, y in [*L_SHAPE[2:], *L_SHAPE[:3]])   # bắt đầu và kết thúc ở góc (100, 20)
+    p = Problem(6000, 1500, (PieceType("L", 2, closed, None), rect("R", 60, 80)))
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")   # không được lùi về BLF
+        out = solve(p, SolverConfig(placers=("nfp",)), time_limit=5)
+    assert verify(p, out).valid and verify(p, out).n >= 200
+
+
 @pytest.mark.parametrize("jitter", [0.0, 0.05, 0.2])
 def test_thinned_outline_still_covers_dense_original(jitter):
     p = dense(BOX_WITH_SLIT) + np.random.default_rng(0).normal(0, jitter, (256, 2))
@@ -98,7 +121,7 @@ def test_thinned_outline_still_covers_dense_original(jitter):
 def test_thinned_leaves_ordinary_outline_alone():
     p = dense(BOX_WITH_SLIT, 96)   # 96 đỉnh: mức nhiều nhất của tập train
     q, tol = thinned(p)
-    assert q is p and tol == 0
+    assert np.array_equal(q, p) and tol == 0
 
 
 @pytest.mark.parametrize("jitter", [0.0, 0.05, 0.2])

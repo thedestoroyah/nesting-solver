@@ -11,11 +11,12 @@ import shapely
 
 _ANG_EPS = 1e-9    # dung sai góc (rad), để cạnh song song với mép nón vẫn được nhận
 _MIN_HOLE = 1.0    # mm²: vùng trống nhỏ hơn mức này coi là đặc, tránh mảnh vụn do làm tròn
+_MIN_EDGE = 1e-3   # mm: hai đỉnh gần nhau hơn mức này coi là một, vì hướng của cạnh quá ngắn là vô nghĩa
 # Một lần tính không ngắt được, mà hai mảnh răng lược 252 đỉnh có tới 17.000 đoạn và mất cả phút nên phải chặn trước.
 # Trên 1000 file train, cặp nhiều nhất chỉ có 380 đoạn.
 _MAX_SEGS = 600
-_MAX_VERTS = 96                    # mức nhiều nhất của tập train; đề cho phép tới 256
-_TOLERANCES = (0.05, 0.2, 0.5)     # mm: độ lệch cho phép khi bớt điểm, thử từ nhỏ tới lớn
+_MAX_VERTS = 96    # mức nhiều nhất của tập train; đề cho phép tới 256
+_TOLERANCES = (0.0, 0.05, 0.2, 0.5)   # mm: độ lệch cho phép khi bớt điểm, thử từ nhỏ tới lớn (0 = giữ nguyên)
 
 
 def _ccw(p: np.ndarray) -> np.ndarray:
@@ -38,16 +39,15 @@ def _trajectories(p: np.ndarray, q: np.ndarray) -> np.ndarray:
 
 
 def thinned(p: np.ndarray) -> tuple[np.ndarray, float]:
-    """Bớt đỉnh của viền dày điểm (rập số hóa) để tính NFP đủ nhanh.
+    """Viền gọn để tính NFP: bỏ đỉnh trùng nhau, và bớt đỉnh nếu viền quá dày điểm (rập số hóa).
 
     Returns:
-        (viền mới, tol): viền cũ lệch khỏi viền mới không quá tol mm. Viền có không quá _MAX_VERTS đỉnh được giữ
-        nguyên với tol = 0; viền quá lởm chởm có thể vẫn còn nhiều đỉnh hơn mức đó.
+        (viền mới, tol): viền cũ lệch khỏi viền mới không quá tol mm. Viền có không quá _MAX_VERTS đỉnh không bị bớt
+        (tol = 0); viền quá lởm chởm có thể vẫn còn nhiều đỉnh hơn mức đó.
     """
-    if len(p) <= _MAX_VERTS:
-        return p, 0.0
+    poly = shapely.remove_repeated_points(shapely.Polygon(p), _MIN_EDGE)
     for tol in _TOLERANCES:
-        q = shapely.get_coordinates(shapely.simplify(shapely.Polygon(p), tol))[:-1]
+        q = shapely.get_coordinates(shapely.simplify(poly, tol) if tol else poly)[:-1]
         if len(q) <= _MAX_VERTS:
             break
     return q, tol
@@ -66,7 +66,8 @@ def nfp(a: np.ndarray, b: np.ndarray) -> shapely.Geometry:
         a, b: đỉnh (n, 2) và (m, 2) của hai đa giác đơn, chiều nào cũng được.
 
     Returns:
-        NFP chính xác; riêng cặp quá lởm chởm (hơn _MAX_SEGS đoạn quỹ đạo) thì trả NFP của hai bao lồi.
+        NFP chính xác. Riêng cặp quá lởm chởm (hơn _MAX_SEGS đoạn quỹ đạo), hoặc có các đoạn không khép kín được do
+        sai số làm tròn, thì trả NFP của hai bao lồi.
     """
     a, b = _ccw(a), _ccw(b)
     segs = np.concatenate([_trajectories(a, -b), _trajectories(-b, a)])
@@ -74,8 +75,11 @@ def nfp(a: np.ndarray, b: np.ndarray) -> shapely.Geometry:
     if len(segs) > _MAX_SEGS:
         return _hull_nfp(a, b)
     faces = shapely.get_parts(shapely.polygonize([shapely.union_all(shapely.linestrings(segs))]))
-    outer = shapely.Polygon(shapely.get_exterior_ring(
-        max(shapely.get_parts(shapely.union_all(faces)), key=shapely.area)))
+    merged = shapely.union_all(faces)
+    box = [*(a.min(axis=0) - b.max(axis=0)), *(a.max(axis=0) - b.min(axis=0))]   # khung bao đúng của a ⊕ (−b)
+    if not np.allclose(shapely.bounds(merged), box, rtol=0, atol=_MIN_EDGE):     # hở viền thì thiếu vùng hoặc rỗng (nan)
+        return _hull_nfp(a, b)
+    outer = shapely.Polygon(shapely.get_exterior_ring(max(shapely.get_parts(merged), key=shapely.area)))
     # Mỗi vùng hoặc chồng hết hoặc trống hết, nên chỉ cần đặt thử b tại một điểm bên trong.
     faces = faces[shapely.area(faces) > _MIN_HOLE]
     at = shapely.get_coordinates(shapely.point_on_surface(faces))
