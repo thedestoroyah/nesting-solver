@@ -173,6 +173,23 @@ Từ CSV của `bench` chạy với nhiều `config`: trích đặc trưng của
 - 30 file đầu, góc bbox mặc định (`results/alternate_*_bbox_f30.csv`): +0,23 bộ/file, thắng 5 / hòa 25 / thua 0.
 - Các thử nghiệm khác cùng ngày (NFP lấp chỗ trống, kéo/SA thu ngắn khối) chỉ +0,02 bộ/file, không đưa vào: hao vải ~7,4 bộ/file nhưng chỉ 0,63 bộ ở đuôi tấm, phần lớn nằm trong khối.
 
+**Lõi nhanh + lấp chỗ trống nhiều bố cục (16/12, mặc định):**
+- *Thước đo:* đề xếp hạng theo **tổng WA** trên mọi bộ test, thời gian chỉ tính khi hai tổng lệch < 0,01 mm². Vì vậy so sánh bằng tỉ lệ sử dụng vải trung bình (`utilization`), không dùng n trung bình, và bỏ hẳn dừng sớm (`patience`).
+- *Lõi nhanh:* ~99,5% vị trí ứng viên là va chạm, nên lọc trước bằng lưới ô 2 mm (ô nằm trọn trong mảnh đã đặt mà chứa một điểm của mảnh mới thì chắc chắn va chạm); tìm nhị phân gộp 4 bước một lô. Kết quả giống hệt bản cũ đến từng tọa độ (80/80 khối, 5 file), nhanh hơn khoảng 3,4 lần tính theo tổng thời gian.
+- *Tìm kiếm:* thử cả hai tập góc (`angle_mode="both"`), `k` ∈ {1, 2}, tối đa 60% hạn giờ; phần còn lại lấp chỗ trống lần lượt các bố cục nhiều bộ nhất, mỗi cái tối đa 1/3 thời gian còn lại.
+- *100 file ngẫu nhiên (seed 2026), không dùng để chỉnh, cấu hình mặc định* (`results/fill_*.csv`):
+
+| Bản | Hạn | Sử dụng vải | n TB | So với bản cũ (95% CI) | Thắng/hòa/thua |
+|---|---|---|---|---|---|
+| cũ (`f57e4e4`) | 100 s | 69,57% | 15,25 | | |
+| chỉ lõi nhanh | 100 s | 69,80% | 15,31 | +0,23 (+0,05…+0,48) | 5/95/0 |
+| **mới** | 100 s | **72,36%** | **15,85** | **+2,79 (+2,16…+3,45)** | **49/51/0** |
+| cũ | 30 s | 69,07% | 15,13 | | |
+| mới | 30 s | 70,67% | 15,49 | +1,60 (+1,06…+2,19) | 29/70/1 |
+
+- *13 đề khó, chạy lặp* (`results/fill_hard_cases.csv`): mọi lời giải hợp lệ. Hạn 100 s: tăng ở dải mỏng (27 → 45 và 73), 256 đỉnh (99 → 108), 30 loại, mảnh chéo, chữ L; giảm ở đa giác 12 cạnh (495/501 → 494/479); còn lại bằng nhau. Hạn 20 s: giảm ở 12 cạnh và hình sao. Lần chạy lâu nhất ở hạn 100 s là 105,1 s.
+- *SA thứ tự mảnh không được đưa vào:* trên 24 file khác, trong cùng ngân sách một nhân, lấp nhiều bố cục cho kết quả ngang hoặc hơn các phương án có SA. SA chỉ thêm được khi có nhiều nhân.
+
 ### 5.10 Phân công và lịch (đề xuất, nhóm tự chỉnh)
 
 | Người | Việc |
