@@ -1,0 +1,14 @@
+file,n,n_max,ratio,utilization,runtime_s,valid,config_id
+C_shapes.json,76,110,0.6909,0.6891,20.28,True,tiling-both-85ed74
+L_shapes_nest.json,38,57,0.6667,0.6553,20.71,True,tiling-both-85ed74
+circles_large.json,10,13,0.7692,0.7172,12.34,True,tiling-both-85ed74
+circles_small.json,315,426,0.7394,0.7378,20.15,True,tiling-both-85ed74
+dodecagons.json,454,750,0.6053,0.6053,21.03,True,tiling-both-85ed74
+gon256_r100.json,99,143,0.6923,0.6911,20.33,True,tiling-both-85ed74
+gon256_r250_plus.json,30,44,0.6818,0.6704,20.29,True,tiling-both-85ed74
+long_diagonal.json,3,111,0.0270,0.0270,10.59,True,tiling-both-85ed74
+many_small_40.json,228,250,0.9120,0.9120,21.15,True,tiling-both-85ed74
+many_types_30.json,12,19,0.6316,0.6137,20.40,True,tiling-both-85ed74
+oversized_empty.json,0,0,0,0.0000,0.05,True,tiling-both-85ed74
+stars.json,32,86,0.3721,0.3711,20.04,True,tiling-both-85ed74
+thin_strips.json,32,128,0.2500,0.2489,20.05,True,tiling-both-85ed74

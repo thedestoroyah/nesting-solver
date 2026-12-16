@@ -1,0 +1,15 @@
+file,n,n_max,ratio,utilization,runtime_s,valid,config_id
+blob20_30loai.json,8,12,0.6667,0.6347,26.81,True,tiling-both-0abc0a
+blob256_8loai.json,10,19,0.5263,0.5130,31.66,True,tiling-both-0abc0a
+blob40_30loai.json,8,13,0.6154,0.6120,20.01,True,tiling-both-0abc0a
+blob64_10loai.json,9,16,0.5625,0.5618,30.17,True,tiling-both-0abc0a
+moc_cau_120.json,45,90,0.5000,0.4987,30.13,True,tiling-both-0abc0a
+nhieu256_000119.json,13,19,0.6842,0.6808,30.58,True,tiling-both-0abc0a
+nhieu256_000321.json,10,13,0.7692,0.7211,30.66,True,tiling-both-0abc0a
+nhieu256_000403.json,27,39,0.6923,0.6878,30.76,True,tiling-both-0abc0a
+nhieu256_000604.json,16,23,0.6957,0.6751,31.28,True,tiling-both-0abc0a
+nhieu256_chuL.json,71,111,0.6396,0.6394,31.00,True,tiling-both-0abc0a
+quet256_119_rung0.5.json,12,19,0.6316,0.6281,30.96,True,tiling-both-0abc0a
+quet256_321_rung0.3.json,10,13,0.7692,0.7214,30.38,True,tiling-both-0abc0a
+rang_luoc_252.json,20,45,0.4444,0.4378,30.41,True,tiling-both-0abc0a
+tron_lan_30loai.json,9,15,0.6000,0.5783,30.65,True,tiling-both-0abc0a

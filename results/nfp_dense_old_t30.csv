@@ -1,0 +1,10 @@
+file,n,n_max,ratio,utilization,runtime_s,valid,config_id
+day256_000074_rung0.json,11,15,0.7333,0.7066,30.25,True,tiling-both-85ed74
+day256_000119_rung0.05.json,13,19,0.6842,0.6805,30.43,True,tiling-both-85ed74
+day256_000119_rung0.json,14,19,0.7368,0.7328,30.52,True,tiling-both-85ed74
+day256_000321_rung0.json,10,13,0.7692,0.7215,30.61,True,tiling-both-85ed74
+day256_000355_rung0.1.json,16,23,0.6957,0.6841,30.48,True,tiling-both-85ed74
+day256_000403_rung0.05.json,27,39,0.6923,0.6871,30.46,True,tiling-both-85ed74
+day256_000403_rung0.json,28,39,0.7179,0.7126,30.83,True,tiling-both-85ed74
+day256_000465_rung0.05.json,28,39,0.7179,0.7051,30.88,True,tiling-both-85ed74
+day256_000604_rung0.1.json,16,23,0.6957,0.6750,30.21,True,tiling-both-85ed74

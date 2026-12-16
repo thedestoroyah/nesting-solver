@@ -53,7 +53,8 @@ Nhóm chọn: **hướng 1 làm nền + lấp chỗ trống bằng hướng 2**.
 
 | Cách | Đo được | Kết luận |
 |---|---|---|
-| NFP tính sẵn bằng `pyclipper.MinkowskiSum` | Đúng với mảnh lõm (0/20.000 điểm thử sai) nhưng ~37 ms/NFP với mảnh 36 đỉnh, ~1 s/NFP với mảnh 96 đỉnh. ~2000 NFP mỗi file (16² cặp × 8 góc) là từ hơn 1 phút đến hơn 30 phút | Không dùng làm cách chính |
+| NFP tính sẵn bằng `pyclipper.MinkowskiSum` | Đúng với mảnh lõm (0/20.000 điểm thử sai) nhưng ~37 ms/NFP với mảnh 36 đỉnh, ~1 s/NFP với mảnh 96 đỉnh. ~2000 NFP mỗi file (16² cặp × 8 góc) là từ hơn 1 phút đến hơn 30 phút. *16/12: công thức này còn thiếu trường hợp mảnh đã đặt nằm lọt trong mảnh mới (sai 70/400 cặp)* | Không dùng |
+| **NFP đường quỹ đạo** (thêm 16/12, xem 5.9) | ~1 ms/NFP; khớp Clipper đã sửa tới 0,001 mm trên 400 cặp, khớp đặt thử trực tiếp trên 600.000 vị trí | **Dùng cùng với cách dưới** |
 | **Dò vị trí ứng viên + kiểm tra va chạm bằng `shapely.STRtree.query(..., predicate="intersects")`** | ~5 µs mỗi vị trí ứng viên với 100 mảnh đã đặt (mảnh 156 đỉnh sau khi nới); chưa đo thời gian tạo hình ứng viên | **Cách chính** |
 
 ## 5. Thiết kế đã chốt
@@ -78,6 +79,8 @@ Chỉ thử một tập góc rời rạc cho mỗi loại mảnh: 0/90/180/270°
 | `geometry` | Xoay/dời chính xác; tạo hình nới; đa giác bao ngoài cho hình tròn; khung bao | shapely |
 | `collision` | Giữ các hình nới đã đặt trong `STRtree`; kiểm tra hàng loạt vị trí ứng viên có va chạm không (vectorized) | shapely |
 | `placer` | Bottom-Left Fill: cho vùng chứa, các mảnh đã đặt và một mảnh mới, sinh vị trí ứng viên (đỉnh/khung bao của mảnh đã đặt, mép vùng chứa, lưới), loại vị trí va chạm, chọn vị trí trái-dưới nhất hợp lệ (trục x là chiều dài 6000), rồi đẩy sát trái/xuống bằng tìm kiếm nhị phân | collision |
+| `nfp` | (16/12) NFP của hai đa giác bằng đường quỹ đạo; bớt điểm viền dày; lùi về bao lồi khi cặp quá phức tạp | shapely |
+| `placer_nfp` | (16/12) `NfpPlacer`: cùng đầu vào/đầu ra với `placer`, chọn đỉnh trái-dưới nhất của vùng còn trống; kiểm tra lại bằng `collision`; nhận biết đề quá lởm chởm để nhường cho BLF | nfp, placer, collision |
 | `module_tiling` | Hướng 1: xếp k bộ vào dải bề rộng h, tối thiểu chiều dài dải, rồi nhân bản | placer |
 | `gap_fill` | Hướng 2: nhét thêm **trọn bộ** vào đuôi tấm và các khe; không đặt đủ thì hoàn tác | placer |
 | `verify` | Checker độc lập theo luật đề | shapely |
@@ -97,7 +100,7 @@ python -m nesting bench  ITHackathon/train --out results.csv [--workers N]
 2. **Nhân bản khối**: thử các tổ hợp (bề rộng dải h ∈ {1500, 750, 500, …}, số bộ mỗi khối k ∈ {1, 2, 3}, thứ tự xếp, tập góc). Mỗi tổ hợp chạy Bottom-Left Fill rồi tìm kiếm cục bộ (đổi thứ tự, đổi góc) để thu ngắn khối. Bước nhân bản dời khối theo x một khoảng nhỏ nhất để hai bản sao không chồng hình nới. Khoảng này tìm bằng tìm kiếm nhị phân trên phép kiểm tra va chạm, nên các bản sao tự cài răng lược vào nhau nếu hình dạng cho phép. Xếp chồng các hàng theo y tương tự.
 3. **Lấp chỗ trống**: với bố cục tốt nhất, thử thêm từng bộ trọn vẹn vào phần đuôi và các khe, dùng mọi mảnh đã đặt làm chướng ngại.
 4. **Thuật toán anytime**: luôn giữ lời giải hợp lệ tốt nhất. Hạn nội bộ ~100 s (để dư so với 120 s), hết giờ thì trả kết quả tốt nhất.
-   **Dừng sớm:** đề xếp hạng theo WA, bằng nhau thì so thời gian chạy, mà WA chỉ phụ thuộc n nên nhiều đội sẽ cùng n. Vì vậy solver dừng ngay khi n = cận trên (không thể tốt hơn), và dừng khi không cải thiện được n sau một khoảng thời gian (tham số trong `config`).
+   **Dừng sớm:** đề xếp hạng theo WA, bằng nhau thì so thời gian chạy, mà WA chỉ phụ thuộc n nên nhiều đội sẽ cùng n. Vì vậy solver dừng ngay khi n = cận trên (không thể tốt hơn). *16/12: bỏ việc dừng khi lâu không cải thiện, vì xếp hạng theo tổng WA (xem 5.9).*
 5. Chạy `verify`, bỏ bộ vi phạm (nếu có), đánh số lại `set_id`, ghi JSON.
 
 Mọi tham số ở bước 2–3 nằm trong một `config` (dict/JSON). Đây là các "núm vặn" cho lớp AI.
@@ -189,6 +192,24 @@ Từ CSV của `bench` chạy với nhiều `config`: trích đặc trưng của
 
 - *13 đề khó, chạy lặp* (`results/fill_hard_cases.csv`): mọi lời giải hợp lệ. Hạn 100 s: tăng ở dải mỏng (27 → 45 và 73), 256 đỉnh (99 → 108), 30 loại, mảnh chéo, chữ L; giảm ở đa giác 12 cạnh (495/501 → 494/479); còn lại bằng nhau. Hạn 20 s: giảm ở 12 cạnh và hình sao. Lần chạy lâu nhất ở hạn 100 s là 105,1 s.
 - *SA thứ tự mảnh không được đưa vào:* trên 24 file khác, trong cùng ngân sách một nhân, lấp nhiều bố cục cho kết quả ngang hoặc hơn các phương án có SA. SA chỉ thêm được khi có nhiều nhân.
+
+**NFP đường quỹ đạo (16/12, `SolverConfig.placers`, `fill_placer`; nhánh `feat/nfp-placer`):**
+- *Ý tưởng:* viền NFP chỉ nằm trên các đoạn do một đỉnh lồi của mảnh này vạch ra khi trượt dọc một cạnh của mảnh kia, nên chỉ dựng các đoạn đó (~n + m thay vì n × m), rồi dùng `union_all` + `polygonize` để tìm vùng. Trong tài liệu tên là *reduced convolution* (E. Behar, J.-M. Lien, IROS 2011, DOI 10.1109/IROS.2011.6048091). Ý tưởng biết qua readme của hw-sc-2026; code viết mới vì repo đó không có giấy phép.
+- *Tốc độ:* 400 cặp mảnh train: 0,46 s so với 9,4 s của Clipper (~20 lần). Xếp khối nhanh hơn BLF đã tăng tốc 2–3 lần.
+- *Cách dùng:* mỗi cấu hình xếp khối bằng BLF rồi NFP (BLF trước để luôn có lời giải an toàn), lấp chỗ trống bằng NFP. Trên 24 file thử nghiệm, NFP một mình: 6 tăng / 3 giảm; dùng cả hai: 6 tăng / 0 giảm.
+- *Chốt an toàn:* (a) viền hơn 96 đỉnh được bớt điểm và nới bù; (b) cặp hơn 600 đoạn, hoặc viền không khép kín, dùng NFP của bao lồi; (c) đề có cặp quá lởm chởm thì bỏ hẳn NFP, chạy như trước; (d) kiểm tra hạn giờ giữa các NFP, trừ theo lô 200 mảnh; (e) GEOS báo lỗi thì mảnh đó đặt bằng BLF; (f) mọi vị trí được kiểm tra lại bằng hình nới. Không kích hoạt chốt nào trên 1000 file train (nhiều nhất 380 đoạn, 96 đỉnh).
+- *100 file (seed 2026), cấu hình mặc định* (`results/nfp_*.csv`; "chỉ BLF" là `main` ở `c0b4995`):
+
+| Bản | Hạn | Sử dụng vải | n TB | Chênh (95% CI) | Tăng/bằng/giảm |
+|---|---|---|---|---|---|
+| chỉ BLF | 100 s | 72,34% | 15,85 | | |
+| **BLF + NFP** | 100 s | **73,75%** | **16,14** | **+1,41 (+0,90…+1,97)** | **28 / 70 / 2** |
+| chỉ BLF | 30 s | 70,94% | 15,56 | | |
+| BLF + NFP | 30 s | 72,29% | 15,82 | +1,35 (+0,77…+1,98) | 25 / 70 / 5 |
+
+- *Đề tự tạo, hạn 100 s* (sử dụng vải trước → sau, tăng/bằng/giảm): 13 đề tổng hợp 56,43% → 59,05%, 5 / 8 / 0; 9 đề rập thật lấy mẫu dày 256 điểm 72,99% → 74,77%, 4 / 4 / 1; 14 đề viền lởm chởm hoặc rất nhiễu 63,39% → 63,89%, 2 / 12 / 0. Mọi lời giải hợp lệ, lần chạy lâu nhất 101,5 s.
+- *Còn để ngỏ:* chưa chạy đề ngẫu nhiên so sập/hợp lệ giữa hai bản (`nesting-solver-trajnfp/comparison/diff_fuzz.py` đã viết sẵn). Số trên đo ở `dc2aa70`; `e42491b` chỉ thêm xử lý mảnh bé hơn 0,001 mm.
+- *Đã đo và không áp dụng:* "hòa mép phải thì lấy chỗ thấp hơn" (khối dài thêm 0,3%, số bộ giảm); bớt điểm tới 2 mm và lấp chỗ bằng BLF trên đề nhiễu (không hơn).
 
 ### 5.10 Phân công và lịch (đề xuất, nhóm tự chỉnh)
 

@@ -1,0 +1,14 @@
+file,n,n_max,ratio,utilization,runtime_s,valid,config_id
+C_shapes.json,76,110,0.6909,0.6891,100.26,True,tiling-both-0abc0a
+L_shapes_nest.json,42,57,0.7368,0.7243,100.22,True,tiling-both-0abc0a
+circles_large.json,10,13,0.7692,0.7172,21.81,True,tiling-both-0abc0a
+circles_small.json,315,426,0.7394,0.7378,100.19,True,tiling-both-0abc0a
+dodecagons.json,531,750,0.7080,0.7080,100.86,True,tiling-both-0abc0a
+gon256_r100.json,109,143,0.7622,0.7609,100.30,True,tiling-both-0abc0a
+gon256_r250_plus.json,35,44,0.7955,0.7822,100.31,True,tiling-both-0abc0a
+long_diagonal.json,3,111,0.0270,0.0270,8.47,True,tiling-both-0abc0a
+many_small_40.json,228,250,0.9120,0.9120,100.87,True,tiling-both-0abc0a
+many_types_30.json,12,19,0.6316,0.6137,100.31,True,tiling-both-0abc0a
+oversized_empty.json,0,0,0,0.0000,0.05,True,tiling-both-0abc0a
+stars.json,37,86,0.4302,0.4291,100.52,True,tiling-both-0abc0a
+thin_strips.json,74,128,0.5781,0.5756,100.09,True,tiling-both-0abc0a
