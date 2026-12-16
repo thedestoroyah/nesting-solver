@@ -10,7 +10,7 @@ from nesting.geometry import build_orientations
 from nesting.model import DEFAULT_DELTA, DEFAULT_QUAD_SEGS, Placement, Problem, upper_bound
 from nesting.placer import Placed, Region
 from nesting.sequential import pack_sets, piece_sequence
-from nesting.tiling import pack_module, tile
+from nesting.tiling import pack_module, pair_modules, rotate_module, tile
 from nesting.verify import verify
 
 STRATEGIES = ("tiling", "sequential")
@@ -28,6 +28,7 @@ class SolverConfig:
     patience_s: float = 20.0                   # dừng nếu quá thời gian này không tăng được n
     delta: float = DEFAULT_DELTA
     quad_segs: int = DEFAULT_QUAD_SEGS
+    alternate: bool = True                     # thử thêm khối đôi: khối + khối xoay 180° (xếp đầu đuôi)
 
 
 def config_from_dict(d: dict) -> SolverConfig:
@@ -83,10 +84,14 @@ def _search_tiling(problem, orients, config: SolverConfig, search: _Search) -> N
                 module = pack_module(orients, seq, k, problem.W / f, problem.L, search.deadline)
                 if module is None:
                     continue
-                sets, index = tile(module, problem.L, problem.W, search.deadline)
-                if best is None or len(sets) > len(best[0]):
-                    best = (sets, index, seq)
-                search.offer(sets)
+                tries = [module]
+                if config.alternate and (rot := rotate_module(module, orients)) is not None:
+                    tries += pair_modules(module, rot, problem.L, problem.W, search.deadline)
+                for m in tries:
+                    sets, index = tile(m, problem.L, problem.W, search.deadline)
+                    if best is None or len(sets) > len(best[0]):
+                        best = (sets, index, seq)
+                    search.offer(sets)
     # Chỉ deadline và cận trên chặn bước lấp chỗ trống; patience chỉ cắt việc thử thêm cấu hình.
     if best is None or len(search.best) >= search.n_max or time.monotonic() > search.deadline:
         return

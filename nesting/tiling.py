@@ -89,3 +89,62 @@ def tile(module: Module, L: int, W: int, deadline: float) -> tuple[list[list[Pla
             i += 1
         j += 1
     return sets, index
+
+
+def _rotated_orient(o: Orientation, orients: dict[str, list[Orientation]]) -> Orientation | None:
+    """Hướng đặt xoay thêm 180° của o (hình tròn: chính nó); None nếu không có trong danh sách."""
+    if o.exact is None:
+        return o
+    target = (o.theta + np.pi) % (2 * np.pi)
+    for c in orients[o.type_id]:
+        if abs((c.theta - target + np.pi) % (2 * np.pi) - np.pi) < 1e-9:
+            return c
+    return None
+
+
+def rotate_module(module: Module, orients: dict[str, list[Orientation]]) -> Module | None:
+    """Khối xoay 180° quanh tâm khung bao: mảnh (o, x, y) thành (o + 180°, length − x − w, height − y − h)."""
+    sets = []
+    for s in module.sets:
+        out = []
+        for p in s:
+            r = _rotated_orient(p.orient, orients)
+            if r is None:
+                return None
+            out.append(Placed(r, module.length - p.x - p.orient.width, module.height - p.y - p.orient.height))
+        sets.append(tuple(out))
+    return Module(tuple(sets), module.length, module.height)
+
+
+def _min_offset(a: Module, b: Module, axis: int, other: float, deadline: float) -> float:
+    """Khoảng dời nhỏ nhất theo trục axis (0 = x, 1 = y) để b (lệch `other` theo trục kia) không chạm a."""
+    index = CollisionIndex()
+    for p in a.pieces():
+        index.add(p.exterior())
+    bp = b.pieces()
+    lo, hi = 0.0, (a.length if axis == 0 else a.height) + 2.0   # cách hẳn khung bao a: chắc chắn không chạm
+    shift = (lambda t: (t, other)) if axis == 0 else (lambda t: (other, t))
+    for _ in range(_SHIFT_STEPS):
+        if time.monotonic() > deadline:
+            break
+        mid = (lo + hi) / 2
+        lo, hi = (mid, hi) if _module_collides(index, bp, *shift(mid)) else (lo, mid)
+    return hi
+
+
+def pair_modules(a: Module, b: Module, L: int, W: int, deadline: float) -> list[Module]:
+    """Ghép a với b (thường là a xoay 180°) thành khối đôi: b cạnh a theo x, hoặc b trên a theo y (vài độ lệch ngang)."""
+    out = []
+    candidates = [(0, 0.0)] + [(1, f * a.length) for f in (0.0, 0.25, 0.5)]
+    for axis, other in candidates:
+        if time.monotonic() > deadline:
+            break
+        t = _min_offset(a, b, axis, other, deadline)
+        dx, dy = (t, other) if axis == 0 else (other, t)
+        moved = tuple(tuple(p.translated(dx, dy) for p in s) for s in b.sets)
+        pieces = a.pieces() + [p for s in moved for p in s]
+        length = max(p.x + p.orient.width for p in pieces)
+        height = max(p.y + p.orient.height for p in pieces)
+        if length <= L + _TOL and height <= W + _TOL:
+            out.append(Module(a.sets + moved, length, height))
+    return out

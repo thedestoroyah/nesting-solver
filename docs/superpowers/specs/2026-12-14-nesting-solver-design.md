@@ -168,6 +168,11 @@ Từ CSV của `bench` chạy với nhiều `config`: trích đặc trưng của
 - Lấp chỗ trống nhanh hơn: chỉ quét vùng còn trống, không quét cả tấm.
 - Thử nhiều cách xếp chặt khối hơn, vì n / cận trên mới đạt ~0,72.
 
+**Xoay xen kẽ 180° (16/12, `SolverConfig.alternate`, mặc định bật):** mỗi khối thử thêm "khối đôi" = khối + khối xoay 180° quanh tâm (xếp đầu đuôi), ghép cạnh nhau theo x hoặc chồng theo y (lệch ngang 0 / ¼ / ½ chiều dài), rồi nhân bản như khối thường.
+- 100 file ngẫu nhiên, góc 90°, hạn 100 s (đo trong `nesting-solver-hybrid`, cùng code): +0,14 bộ/file (95% CI +0,04…+0,24), thắng 17 / hòa 78 / thua 5, p = 0,017; thời gian trung vị không đổi.
+- 30 file đầu, góc bbox mặc định (`results/alternate_*_bbox_f30.csv`): +0,23 bộ/file, thắng 5 / hòa 25 / thua 0.
+- Các thử nghiệm khác cùng ngày (NFP lấp chỗ trống, kéo/SA thu ngắn khối) chỉ +0,02 bộ/file, không đưa vào: hao vải ~7,4 bộ/file nhưng chỉ 0,63 bộ ở đuôi tấm, phần lớn nằm trong khối.
+
 ### 5.10 Phân công và lịch (đề xuất, nhóm tự chỉnh)
 
 | Người | Việc |

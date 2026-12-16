@@ -82,3 +82,9 @@ def test_dodecagons_keep_most_sets():             # reviewer: 482 bộ dựng ra
     p = Problem(6000, 1500, (PieceType("D", 10, regular_polygon(12, 20), None),))
     placements = solve(p, SolverConfig(angle_mode="right"), time_limit=20)
     assert verify(p, placements).n >= 300
+
+
+def test_alternate_is_default_and_valid(train_file):
+    assert SolverConfig().alternate is True
+    p = load_problem(train_file)
+    assert verify(p, solve(p, SolverConfig(angle_mode="right"), time_limit=15)).valid
