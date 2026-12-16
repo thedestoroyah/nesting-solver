@@ -18,7 +18,7 @@ _SLACK = 0.005    # mm: khe dư để sai số làm tròn của NFP không làm 
 _TOL = 1e-9
 _PAD = 1e-7       # nới vùng suy biến (mảnh vừa khít) để phép trừ vẫn có diện tích; tọa độ được kẹp lại sau
 _CHUNK = 16       # số đỉnh ứng viên kiểm tra chính xác mỗi lô
-_TEST_ANGLE = 1.0   # rad: góc lẻ để các cạnh không song song, vì cạnh song song làm số đoạn tăng gấp đôi giả tạo
+_TEST_ANGLE = 1.0  # rad: góc lẻ để các cạnh không song song, vì cạnh song song làm số đoạn tăng gấp đôi giả tạo
 _BATCH = 200      # số mảnh trừ NFP mỗi lô: tổng thời gian như trừ một lần, nhưng dừng được giữa chừng khi hết giờ
 
 
@@ -46,7 +46,10 @@ class NfpPlacer:
 
     def handles(self, orients: dict[str, list[Orientation]]) -> bool:
         """False nếu đề có cặp mảnh quá lởm chởm để tính NFP chính xác; khi đó chỉ nên dùng BLF."""
-        shapes = [self._shape(options[0])[0] for options in orients.values()]
+        try:
+            shapes = [self._shape(options[0])[0] for options in orients.values()]
+        except shapely.errors.GEOSException:   # mảnh suy biến, vd. nhỏ hơn cả mức gộp đỉnh trùng
+            return False
         return all(is_exact(a, rotate_points(b, _TEST_ANGLE)) for a, b in combinations_with_replacement(shapes, 2))
 
     def _nfp_around(self, p: Placed, o: Orientation) -> shapely.Geometry:

@@ -153,6 +153,13 @@ def test_handles_tells_jagged_outlines_from_ordinary_ones(train_dir):
     assert all(handles(*load_problem(train_dir / f"set_{i:06d}.json").pieces) for i in range(0, 1000, 50))
 
 
+def test_piece_too_tiny_for_nfp_is_left_to_blf():
+    """Mảnh nhỏ hơn 0,001 mm: bỏ đỉnh trùng là hết đa giác, GEOS báo lỗi. Phải dùng BLF, không được làm sập solver."""
+    p = Problem(6000, 1500, (polygon_piece([(0, 0), (1e-4, 0), (0, 1e-4)], "BUI"), rect("R", 60, 80)))
+    out = solve(p, time_limit=1)
+    assert verify(p, out).valid and verify(p, out).n >= 100
+
+
 def test_placer_puts_small_piece_into_hollow():
     l_placed = place_at(L_SHAPE, 0, 0)
     sq = new_placer().place(orients_of(rect("S", 30, 30)), Region(0, 0, 100, 100), index_with(l_placed), [l_placed])
