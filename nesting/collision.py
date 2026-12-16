@@ -18,6 +18,8 @@ class CollisionIndex:
         # Điểm bắt đầu quét x cho từng (hướng đặt, vùng): chỉ thêm hình thì vị trí trống đầu tiên
         # không thể lùi về trái, nên lần quét sau bắt đầu từ đó. Xóa khi bỏ hình (truncate).
         self.scan_start: dict[tuple, float] = {}
+        # Vùng còn đặt được của từng (hướng đặt, vùng) và số mảnh đã trừ, do placer_nfp dùng. Cũng xóa khi truncate.
+        self.free_cache: dict[tuple, tuple] = {}
         # Lưới ô: True = ô nằm trọn trong một hình đã thêm. Chỉ tô khi surely_hits cần tới (_painted hình đầu đã tô).
         self._grid = np.zeros((0, 0), dtype=bool)
         self._painted = 0
@@ -36,6 +38,7 @@ class CollisionIndex:
         del self._polys[size:]
         self._tree = None
         self.scan_start.clear()
+        self.free_cache.clear()
         if self._painted > size:
             self._grid[:] = False
             self._painted = 0

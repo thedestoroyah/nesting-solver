@@ -9,12 +9,14 @@ from dataclasses import dataclass
 from nesting.collision import CollisionIndex
 from nesting.geometry import Orientation, build_orientations
 from nesting.model import DEFAULT_DELTA, DEFAULT_QUAD_SEGS, Placement, Problem, upper_bound
-from nesting.placer import Placed, Region
+from nesting.placer import Placed, Region, place_bottom_left
+from nesting.placer_nfp import NfpPlacer
 from nesting.sequential import pack_sets, piece_sequence
 from nesting.tiling import pack_module, pair_modules, rotate_module, tile
 from nesting.verify import verify
 
 STRATEGIES = ("tiling", "sequential")
+PLACERS = ("blf", "nfp")
 _ANGLE_SETS = {"both": ("right", "bbox")}   # "bbox" chứa "right", nhưng BLF tham lam nên mỗi tập góc thắng ở file khác nhau
 _TILE_FRAC = 0.6    # phần hạn giờ tối đa cho việc xếp và nhân bản khối; còn lại để lấp chỗ trống
 _FILL_SHARE = 3     # mỗi bố cục được lấp tối đa 1/3 thời gian còn lại, để bố cục sau vẫn có lượt
@@ -29,6 +31,9 @@ class SolverConfig:
     strip_fracs: tuple[int, ...] = (1, 2, 3)   # bề rộng dải h = W / f
     k_values: tuple[int, ...] = (1, 2)         # số bộ trong một khối; k = 3 tốn nửa thời gian mà không thêm bộ
     orders: tuple[str, ...] = ("area_desc", "length_desc")
+    # BLF đứng trước để luôn có lời giải an toàn, kể cả khi NFP quá chậm với một đề lạ.
+    placers: tuple[str, ...] = ("blf", "nfp")  # cách đặt mảnh khi xếp khối, thử lần lượt
+    fill_placer: str = "nfp"                   # cách đặt mảnh khi lấp chỗ trống
     delta: float = DEFAULT_DELTA
     quad_segs: int = DEFAULT_QUAD_SEGS
     alternate: bool = True                     # thử thêm khối đôi: khối + khối xoay 180° (xếp đầu đuôi)
@@ -81,17 +86,18 @@ class _Layout:
     seq: list[str]
 
 
-def _tile_layouts(problem: Problem, orient_sets, config: SolverConfig, search: _Search,
+def _tile_layouts(problem: Problem, orient_sets, config: SolverConfig, places, search: _Search,
                   tile_deadline: float) -> list[_Layout]:
-    """Thử mọi cấu hình (k, order, f, tập góc), khối nhỏ trước vì rẻ; trả mọi bố cục dựng được."""
+    """Thử mọi cấu hình (k, order, f, tập góc, hàm đặt mảnh), khối nhỏ trước vì rẻ; trả mọi bố cục dựng được."""
     layouts: list[_Layout] = []
-    for k, order, f, orients in itertools.product(config.k_values, config.orders, config.strip_fracs, orient_sets):
+    for k, order, f, orients, place in itertools.product(config.k_values, config.orders, config.strip_fracs,
+                                                         orient_sets, places):
         # Chưa có bố cục nào thì được dùng tới hạn cuối, để luôn cố có ít nhất một lời giải.
         limit = tile_deadline if layouts else search.deadline
         if search.done() or time.monotonic() > limit:
             break
         seq = piece_sequence(problem, orients, order)
-        module = pack_module(orients, seq, k, problem.W / f, problem.L, limit)
+        module = pack_module(orients, seq, k, problem.W / f, problem.L, limit, place)
         if module is None:
             continue
         tries = [module]
@@ -104,15 +110,15 @@ def _tile_layouts(problem: Problem, orient_sets, config: SolverConfig, search: _
     return layouts
 
 
-def _fill_layouts(problem: Problem, layouts: list[_Layout], search: _Search) -> None:
-    """Lấp chỗ trống lần lượt các bố cục, nhiều bộ trước, cho đến khi hết giờ hoặc đạt cận trên."""
+def _fill_layouts(problem: Problem, layouts: list[_Layout], search: _Search, place) -> None:
+    """Lấp chỗ trống (bằng hàm đặt mảnh place) lần lượt các bố cục, nhiều bộ trước, đến khi hết giờ hoặc đạt cận trên."""
     for lay in sorted(layouts, key=lambda lay: -len(lay.sets)):
         if search.done():
             return
         now = time.monotonic()
         extra = pack_sets(lay.orients, lay.seq, Region(0, 0, problem.L, problem.W), lay.index,
                           [p for s in lay.sets for p in s], search.n_max - len(lay.sets),
-                          now + (search.deadline - now) / _FILL_SHARE)
+                          now + (search.deadline - now) / _FILL_SHARE, place)
         search.offer(lay.sets + extra)
 
 
@@ -141,10 +147,12 @@ def solve(problem: Problem, config: SolverConfig = SolverConfig(), time_limit: f
         Danh sách Placement đã qua verify (valid), set_id liên tục từ 1; rỗng nếu không xếp được bộ nào.
 
     Raises:
-        ValueError: config.strategy không hợp lệ.
+        ValueError: config.strategy, config.placers hoặc config.fill_placer không hợp lệ.
     """
     if config.strategy not in STRATEGIES:
         raise ValueError(f"strategy không hợp lệ: {config.strategy!r}")
+    if not config.placers or not {*config.placers, config.fill_placer} <= set(PLACERS):
+        raise ValueError(f"placer không hợp lệ: {config.placers!r}, {config.fill_placer!r}")
     deadline = time.monotonic() + time_limit
     if not problem.pieces:
         return []
@@ -159,6 +167,8 @@ def solve(problem: Problem, config: SolverConfig = SolverConfig(), time_limit: f
         search.offer(pack_sets(orients, seq, Region(0, 0, problem.L, problem.W), CollisionIndex(), [],
                                search.n_max, deadline))
     else:
-        layouts = _tile_layouts(problem, orient_sets, config, search, deadline - (1 - _TILE_FRAC) * time_limit)
-        _fill_layouts(problem, layouts, search)
+        place_by = {"blf": place_bottom_left, "nfp": NfpPlacer(config.delta, config.quad_segs).place}
+        layouts = _tile_layouts(problem, orient_sets, config, [place_by[name] for name in config.placers], search,
+                                deadline - (1 - _TILE_FRAC) * time_limit)
+        _fill_layouts(problem, layouts, search, place_by[config.fill_placer])
     return _finalize(problem, search.best)

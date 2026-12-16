@@ -1,3 +1,4 @@
+import math
 import time
 
 import pytest
@@ -68,10 +69,30 @@ def _count_calls(monkeypatch, name):
     return calls
 
 
-def test_default_tries_both_angle_sets(train_file, monkeypatch):
+def test_default_tries_both_angle_sets_and_both_placers(train_file, monkeypatch):
     calls = _count_calls(monkeypatch, "pack_module")
     solve(load_problem(train_file), time_limit=40)
-    assert len(calls) == 2 * 2 * 2 * 3   # tập góc × k_values × orders × strip_fracs
+    assert len(calls) == 2 * 2 * 2 * 2 * 3   # placer × tập góc × k_values × orders × strip_fracs
+
+
+def test_blf_gives_first_layout_even_if_nfp_never_finishes(example_problem, monkeypatch):
+    """NFP kẹt tới hết giờ thì vẫn phải có lời giải của BLF: BLF luôn chạy trước."""
+    import nesting.placer_nfp as placer_nfp
+
+    def stuck(self, orients, region, index, obstacles, deadline=math.inf):
+        while time.monotonic() <= deadline:
+            time.sleep(0.01)
+
+    monkeypatch.setattr(placer_nfp.NfpPlacer, "place", stuck)
+    t = time.monotonic()
+    out = solve(example_problem, time_limit=3)
+    assert time.monotonic() - t <= 5 and verify(example_problem, out).n >= 40
+
+
+def test_unknown_placer_rejected(example_problem):
+    for bad in ({"placers": ("blf", "bogus")}, {"fill_placer": "bogus"}, {"placers": ()}):
+        with pytest.raises(ValueError):
+            solve(example_problem, SolverConfig(**bad), time_limit=1)
 
 
 def test_gap_fill_tries_several_layouts(train_file, monkeypatch):

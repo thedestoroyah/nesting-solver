@@ -7,7 +7,7 @@ import shapely
 
 from nesting.collision import CollisionIndex
 from nesting.geometry import Orientation
-from nesting.placer import Placed, Region
+from nesting.placer import Placed, Region, place_bottom_left
 from nesting.sequential import pack_sets
 
 _SHIFT_STEPS = 30   # số vòng tìm kiếm nhị phân cho khoảng dời
@@ -28,9 +28,9 @@ class Module:
 
 
 def pack_module(orients: dict[str, list[Orientation]], seq: list[str], k: int, h: float,
-                L: int, deadline: float) -> Module | None:
-    """Xếp k bộ vào dải Region(0, 0, L, h); trả None nếu không đủ k bộ."""
-    sets = pack_sets(orients, seq, Region(0, 0, L, h), CollisionIndex(), [], k, deadline)
+                L: int, deadline: float, place=place_bottom_left) -> Module | None:
+    """Xếp k bộ vào dải Region(0, 0, L, h) bằng hàm đặt mảnh place; trả None nếu không đủ k bộ."""
+    sets = pack_sets(orients, seq, Region(0, 0, L, h), CollisionIndex(), [], k, deadline, place)
     if len(sets) < k:
         return None
     pieces = [p for s in sets for p in s]

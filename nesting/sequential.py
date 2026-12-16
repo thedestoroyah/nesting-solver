@@ -30,12 +30,12 @@ def piece_sequence(problem: Problem, orients: dict[str, list[Orientation]], orde
     return [p.id for p in ranked for _ in range(p.quantity)]
 
 
-def _pack_one_set(orients, seq, region, index, pool, deadline) -> list[Placed] | None:
+def _pack_one_set(orients, seq, region, index, pool, deadline, place) -> list[Placed] | None:
     placed: list[Placed] = []
     for type_id in seq:
         if time.monotonic() > deadline:
             return None
-        p = place_bottom_left(orients[type_id], region, index, pool, deadline)
+        p = place(orients[type_id], region, index, pool, deadline)
         if p is None:
             return None
         index.add(p.exterior())
@@ -46,11 +46,12 @@ def _pack_one_set(orients, seq, region, index, pool, deadline) -> list[Placed] |
 
 def pack_sets(orients: dict[str, list[Orientation]], seq: list[str], region: Region,
               index: CollisionIndex, obstacles: Sequence[Placed], max_sets: int,
-              deadline: float) -> list[list[Placed]]:
+              deadline: float, place=place_bottom_left) -> list[list[Placed]]:
     """Đặt lần lượt tối đa max_sets bộ trọn vẹn vào region.
 
     Hàm thêm các mảnh đã đặt vào index (index thuộc quyền hàm này trong lúc chạy); obstacles chỉ đọc.
     Bộ đặt dở (thiếu chỗ hoặc hết giờ) được hoàn tác khỏi index rồi dừng.
+    place là hàm đặt một mảnh: placer.place_bottom_left (BLF) hoặc NfpPlacer.place.
 
     Returns:
         Danh sách các bộ, mỗi bộ là danh sách Placed theo thứ tự seq.
@@ -59,7 +60,7 @@ def pack_sets(orients: dict[str, list[Orientation]], seq: list[str], region: Reg
     sets: list[list[Placed]] = []
     while len(sets) < max_sets and time.monotonic() <= deadline:
         mark, pool_mark = index.size, len(pool)
-        placed = _pack_one_set(orients, seq, region, index, pool, deadline)
+        placed = _pack_one_set(orients, seq, region, index, pool, deadline, place)
         if placed is None:
             index.truncate(mark)
             del pool[pool_mark:]

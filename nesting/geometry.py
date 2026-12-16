@@ -61,19 +61,26 @@ def rotate_points(pts: np.ndarray, theta: float) -> np.ndarray:
     return pts @ np.array([[c, s], [-s, c]])
 
 
+def inflate_distance(d: float, quad_segs: int) -> float:
+    """Khoảng buffer bo tròn cần dùng để đa giác thu được vẫn chứa trọn offset thật khoảng d.
+
+    Buffer bo tròn của Shapely đặt đỉnh cung trên đường tròn nên dây cung lọt vào trong offset thật.
+    GEOS làm tròn số đoạn cung nên một đoạn có thể dài tới 1,5 lần pi/(2*quad_segs).
+    """
+    return d / math.cos(3 * math.pi / (8 * quad_segs))
+
+
 def inflate_exterior(pts: np.ndarray, d: float, quad_segs: int) -> np.ndarray:
     """Vỏ ngoài của hình nới chứa trọn offset thật khoảng d của đa giác pts.
 
-    Buffer bo tròn của Shapely đặt đỉnh cung trên đường tròn nên dây cung lọt vào trong offset thật.
-    GEOS làm tròn số đoạn cung nên một đoạn có thể dài tới 1,5 lần pi/(2*quad_segs); vì vậy nhân d với
-    1/cos(3*pi/(8*quad_segs)), rồi đo lại khoảng cách thật và nới thêm nếu vẫn thiếu.
+    Nới theo inflate_distance, rồi đo lại khoảng cách thật và nới thêm nếu vẫn thiếu.
     Bỏ lỗ (nếu có) vì coi lỗ là đặc thì vẫn an toàn.
 
     Raises:
         RuntimeError: không đạt được khoảng nới d sau vài lần thử (không nên xảy ra).
     """
     poly = shapely.Polygon(pts)
-    dist = d / math.cos(3 * math.pi / (8 * quad_segs))
+    dist = inflate_distance(d, quad_segs)
     for _ in range(_INFLATE_RETRIES):
         ring = poly.buffer(dist, quad_segs=quad_segs).exterior
         got = shapely.distance(poly, shapely.LinearRing(ring))
