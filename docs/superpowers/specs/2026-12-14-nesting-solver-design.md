@@ -208,7 +208,11 @@ Từ CSV của `bench` chạy với nhiều `config`: trích đặc trưng của
 | BLF + NFP | 30 s | 72,29% | 15,82 | +1,35 (+0,77…+1,98) | 25 / 70 / 5 |
 
 - *Đề tự tạo, hạn 100 s* (sử dụng vải trước → sau, tăng/bằng/giảm): 13 đề tổng hợp 56,43% → 59,05%, 5 / 8 / 0; 9 đề rập thật lấy mẫu dày 256 điểm 72,99% → 74,77%, 4 / 4 / 1; 14 đề viền lởm chởm hoặc rất nhiễu 63,39% → 63,89%, 2 / 12 / 0. Mọi lời giải hợp lệ, lần chạy lâu nhất 101,5 s.
-- *Còn để ngỏ:* chưa chạy đề ngẫu nhiên so sập/hợp lệ giữa hai bản (`nesting-solver-trajnfp/comparison/diff_fuzz.py` đã viết sẵn). Số trên đo ở `dc2aa70`; `e42491b` chỉ thêm xử lý mảnh bé hơn 0,001 mm.
+- *100 đề mới, hạn 100 s* (17/12, bộ `NFP-Realistic-100`: 20 đề BTC, 70 rập mô phỏng, 10 đề đối kháng; `results/realistic100_*.csv`): 73,80% → 75,58%, +1,78 (+1,08…+2,62), 24 / 76 / 0. Hạn 30 s: 72,71% → 74,43%, 24 / 72 / 4. Mọi lời giải hợp lệ, lâu nhất 100,8 s. Bộ này có sẵn lời giải mẫu trung bình 85,20% (tìm không giới hạn giờ, đã kiểm lại bằng hai checker), tức còn cách ~10 điểm.
+- *300 đề ngẫu nhiên, hạn 6 s* (17/12, `nesting-solver-trajnfp/comparison/diff_fuzz.py`): cả hai bản không sập, không có lời giải sai. 46 đề giảm bộ; chạy lại đúng 46 đề đó ở hạn 100 s thì 7 tăng / 34 bằng / 5 giảm, tổng số bộ ngang nhau.
+- *Lỗi vượt hạn giờ, sửa ở `a6a0b6f`* (có sẵn từ `757b723`, lộ ra nhờ đề ngẫu nhiên): `surely_hits` tô lưới ô cho mọi mảnh trên tấm trong một lần gọi. Mảnh viền gồ ghề tốn tới 12 ms mỗi lần tô, nên tấm vài nghìn mảnh giữ solver hàng chục giây không dừng được (một đề mất 128 s). Giờ mỗi lần gọi chỉ tô 4 mảnh. 1.152 khối và 96 lần lấp trên 24 file giống hệt từng tọa độ trước và sau khi sửa. Giới hạn còn lại: lời giải hàng chục nghìn mảnh tí hon tốn thêm tới ~11 s sau hạn cho bước kiểm tra cuối.
+- Các số so với `main` đo ở `dc2aa70` và `d581953`; các commit sau đó chỉ thêm xử lý mảnh bé hơn 0,001 mm và bản sửa ở trên.
+- *Hướng tiếp theo, chưa duyệt:* xếp n bộ một lúc, gom mọi bản sao của một loại mảnh (loại lớn trước) rồi leo đồi trên thứ tự loại. Thử nghiệm ngoài bản chính, cùng placer NFP, hạn 100 s: 78,21% so với 74,55% trên 24 file (16 / 8 / 0) và 79,12% so với 75,58% trên 100 đề mới (59 / 38 / 3). Giả định "xếp toàn tấm không kịp trong Python" ở mục 4 không còn đúng khi có NFP nhanh: một lượt đặt ~350 mảnh chỉ mất 2–5 s.
 - *Đã đo và không áp dụng:* "hòa mép phải thì lấy chỗ thấp hơn" (khối dài thêm 0,3%, số bộ giảm); bớt điểm tới 2 mm và lấp chỗ bằng BLF trên đề nhiễu (không hơn).
 
 ### 5.10 Phân công và lịch (đề xuất, nhóm tự chỉnh)
