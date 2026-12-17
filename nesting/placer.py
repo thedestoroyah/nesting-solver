@@ -130,9 +130,9 @@ def _first_free(o: Orientation, region: Region, index: CollisionIndex,
     if len(xs) == 0 or len(ys) == 0:
         return None
     for x in xs:
-        if time.monotonic() > deadline:
-            return None
         for start in range(0, len(ys), _CHUNK):
+            if time.monotonic() > deadline:
+                return None
             chunk = ys[start:start + _CHUNK]
             free = _free(o, index, np.full(len(chunk), x), chunk)
             if free.any():

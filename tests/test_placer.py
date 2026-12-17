@@ -1,10 +1,12 @@
+import time
+
 import numpy as np
 import pytest
 import shapely
 
-from helpers import index_with, orients_of, place_at, place_many, problem_of, rect, rect_pts
+from helpers import index_with, orients_of, place_at, place_many, problem_of, rect, rect_pts, regular_polygon
 from nesting.collision import CollisionIndex
-from nesting.placer import Region, place_bottom_left
+from nesting.placer import Placed, Region, place_bottom_left
 from nesting.verify import verify
 
 L_SHAPE_100 = [(0, 0), (100, 0), (100, 20), (20, 20), (20, 100), (0, 100)]
@@ -49,10 +51,20 @@ def test_translated_and_to_placement_circle():
 
 
 def test_place_returns_none_after_deadline():
-    import time
     p = place_bottom_left(orients_of(rect("A", 60, 80)), Region(0, 0, 6000, 1500), CollisionIndex(), [],
                           deadline=time.monotonic() - 1)
     assert p is None
+
+
+def test_crowded_sheet_stops_soon_after_deadline():
+    """Hết giờ là dừng ngay, không đợi tô xong lưới ô cho hàng nghìn mảnh viền gồ ghề đã nằm sẵn trên tấm."""
+    jagged = [(x * (1 + 0.03 * (i % 2)), y * (1 + 0.03 * (i % 2))) for i, (x, y) in enumerate(regular_polygon(256, 14))]
+    o = place_at(jagged, 0, 0).orient
+    placed = [Placed(o, 30.0 * i, 30.0 * j) for i in range(100) for j in range(49)]
+    index = index_with(*placed)
+    start = time.monotonic()
+    place_bottom_left([o], Region(0, 0, 6000, 1500), index, placed, deadline=start + 0.2)
+    assert time.monotonic() - start < 1.0
 
 
 def test_surely_hits_never_rejects_a_free_position():

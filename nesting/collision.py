@@ -7,6 +7,9 @@ _CELL = 2.0                     # cạnh ô lưới (mm)
 _CELL_SAFE = _CELL * 0.72       # > nửa đường chéo ô: tâm ô nằm trong hình co chừng này thì cả ô nằm trong hình
 _GRID_PAD = 256                 # số ô nới thêm mỗi lần lưới phải lớn lên
 _FIRST_PROBES = 8               # lượt đầu chỉ dùng 1/8 số điểm dò
+# Số hình tô tối đa mỗi lần hỏi. Lưới tô dở vẫn lọc đúng, còn tô một lèo cả tấm (hàng nghìn mảnh viền gồ ghề) thì
+# mất cả phút mà không dừng được khi hết giờ.
+_PAINT_BATCH = 4
 
 
 class CollisionIndex:
@@ -20,7 +23,7 @@ class CollisionIndex:
         self.scan_start: dict[tuple, float] = {}
         # Vùng còn đặt được của từng (hướng đặt, vùng) và số mảnh đã trừ, do placer_nfp dùng. Cũng xóa khi truncate.
         self.free_cache: dict[tuple, tuple] = {}
-        # Lưới ô: True = ô nằm trọn trong một hình đã thêm. Chỉ tô khi surely_hits cần tới (_painted hình đầu đã tô).
+        # Lưới ô: True = ô nằm trọn trong một hình đã thêm. surely_hits tô dần; _painted là số hình đầu đã tô.
         self._grid = np.zeros((0, 0), dtype=bool)
         self._painted = 0
 
@@ -67,9 +70,10 @@ class CollisionIndex:
             probes: mảng (p, 2) các điểm nằm trong hình nới của mảnh, ở hệ tọa độ của mảnh.
             offsets: mảng (n, 2) các vị trí đặt ứng viên.
         """
-        for poly in self._polys[self._painted:]:
+        batch = self._polys[self._painted:self._painted + _PAINT_BATCH]
+        for poly in batch:
             self._paint(poly)
-        self._painted = len(self._polys)
+        self._painted += len(batch)
         if self._grid.size == 0:
             return np.zeros(len(offsets), dtype=bool)
         hit = np.zeros(len(offsets), dtype=bool)
