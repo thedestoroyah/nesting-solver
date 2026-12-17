@@ -1,4 +1,4 @@
-"""Điều phối solver: thử các cấu hình, giữ lời giải tốt nhất, dừng sớm, kiểm tra trước khi xuất."""
+"""Điều phối solver: gom theo loại, xếp khối, lấp chỗ trống; giữ lời giải tốt nhất và kiểm tra trước khi xuất."""
 import dataclasses
 import hashlib
 import itertools
@@ -8,6 +8,7 @@ from dataclasses import dataclass
 
 from nesting.collision import CollisionIndex
 from nesting.geometry import Orientation, build_orientations
+from nesting.grouped import Packer, search_grouped
 from nesting.model import DEFAULT_DELTA, DEFAULT_QUAD_SEGS, Placement, Problem, upper_bound
 from nesting.placer import Placed, Region, place_bottom_left
 from nesting.placer_nfp import NfpPlacer
@@ -15,10 +16,12 @@ from nesting.sequential import pack_sets, piece_sequence
 from nesting.tiling import pack_module, pair_modules, rotate_module, tile
 from nesting.verify import verify
 
-STRATEGIES = ("tiling", "sequential")
+STRATEGIES = ("grouped", "tiling", "sequential")
 PLACERS = ("blf", "nfp")
 _ANGLE_SETS = {"both": ("right", "bbox")}   # "bbox" chứa "right", nhưng BLF tham lam nên mỗi tập góc thắng ở file khác nhau
 _TILE_FRAC = 0.6    # phần hạn giờ tối đa cho việc xếp và nhân bản khối; còn lại để lấp chỗ trống
+_SAFE_SHARE = 0.05  # phần hạn giờ để xếp khối lấy lời giải an toàn trước khi gom theo loại
+_GROUP_SHARE = 0.8  # gom theo loại chạy tới mốc này; phần còn lại dành cho xếp khối và lấp chỗ trống
 _FILL_SHARE = 3     # mỗi bố cục được lấp tối đa 1/3 thời gian còn lại, để bố cục sau vẫn có lượt
 
 
@@ -26,7 +29,7 @@ _FILL_SHARE = 3     # mỗi bố cục được lấp tối đa 1/3 thời gian 
 class SolverConfig:
     """Các "núm vặn" của solver; lớp AI ở chung kết sẽ chọn các giá trị này."""
 
-    strategy: str = "tiling"
+    strategy: str = "grouped"                  # "grouped" (gom theo loại, rồi xếp khối) | "tiling" | "sequential"
     angle_mode: str = "both"                   # "right" | "bbox" | "both" (thử lần lượt cả hai tập góc)
     strip_fracs: tuple[int, ...] = (1, 2, 3)   # bề rộng dải h = W / f
     k_values: tuple[int, ...] = (1, 2)         # số bộ trong một khối; k = 3 tốn nửa thời gian mà không thêm bộ
@@ -163,7 +166,8 @@ def solve(problem: Problem, config: SolverConfig = SolverConfig(), time_limit: f
     search = _Search(upper_bound(problem), deadline)
     nfp_placer = NfpPlacer(config.delta, config.quad_segs)
     # Đề quá lởm chởm thì NFP vừa chậm vừa không chính xác: dùng BLF thay chỗ, và không thử BLF hai lần.
-    nfp_place = nfp_placer.place if nfp_placer.handles(orient_sets[0]) else place_bottom_left
+    nfp_usable = nfp_placer.handles(orient_sets[0])
+    nfp_place = nfp_placer.place if nfp_usable else place_bottom_left
     place_by = {"blf": place_bottom_left, "nfp": nfp_place}
     places = list(dict.fromkeys(place_by[name] for name in config.placers))
     if config.strategy == "sequential":
@@ -172,6 +176,13 @@ def solve(problem: Problem, config: SolverConfig = SolverConfig(), time_limit: f
         search.offer(pack_sets(orients, seq, Region(0, 0, problem.L, problem.W), CollisionIndex(), [],
                                search.n_max, deadline, places[0]))
     else:
-        layouts = _tile_layouts(problem, orient_sets, config, places, search, deadline - (1 - _TILE_FRAC) * time_limit)
+        # BLF quá chậm để đặt cả tấm nhiều lượt, nên đề lởm chởm chỉ xếp khối.
+        if config.strategy == "grouped" and nfp_usable:
+            start = deadline - time_limit
+            _tile_layouts(problem, orient_sets, config, places, search, start + _SAFE_SHARE * time_limit)
+            packer = Packer(problem, orient_sets[0], orient_sets[-1], nfp_place, start + _GROUP_SHARE * time_limit)
+            search_grouped(packer, len(search.best), search.n_max, search.offer)
+        left = deadline - time.monotonic()
+        layouts = _tile_layouts(problem, orient_sets, config, places, search, deadline - (1 - _TILE_FRAC) * left)
         _fill_layouts(problem, layouts, search, place_by[config.fill_placer])
     return _finalize(problem, search.best)

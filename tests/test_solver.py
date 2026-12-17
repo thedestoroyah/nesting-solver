@@ -75,7 +75,7 @@ def test_default_tries_every_combination_with_blf_first(train_file, monkeypatch)
     import nesting.solver as solver_mod
     places = []
     monkeypatch.setattr(solver_mod, "pack_module", lambda *args: places.append(args[-1]))
-    assert solve(load_problem(train_file), time_limit=40) == []
+    assert solve(load_problem(train_file), SolverConfig(strategy="tiling"), time_limit=40) == []
     assert len(places) == 2 * 2 * 2 * 2 * 3   # placer × tập góc × k_values × orders × strip_fracs
     assert places[0] is place_bottom_left and places[1] is not place_bottom_left
 
@@ -123,7 +123,7 @@ def test_unknown_placer_rejected(example_problem):
 def test_gap_fill_tries_several_layouts(train_file, monkeypatch):
     calls = _count_calls(monkeypatch, "pack_sets")
     p = load_problem(train_file)
-    assert verify(p, solve(p, SolverConfig(angle_mode="right"), time_limit=15)).valid
+    assert verify(p, solve(p, SolverConfig(strategy="tiling", angle_mode="right"), time_limit=15)).valid
     assert len(calls) >= 3
 
 
@@ -132,7 +132,7 @@ def test_gap_fill_keeps_its_time_share(train_dir, monkeypatch):
     calls = _count_calls(monkeypatch, "pack_sets")
     p = load_problem(train_dir / "set_000321.json")
     t = time.monotonic()
-    out = solve(p, time_limit=8)
+    out = solve(p, SolverConfig(strategy="tiling"), time_limit=8)
     assert time.monotonic() - t <= 10 and verify(p, out).n >= 1 and calls
 
 
@@ -146,3 +146,27 @@ def test_alternate_is_default_and_valid(train_file):
     assert SolverConfig().alternate is True
     p = load_problem(train_file)
     assert verify(p, solve(p, SolverConfig(angle_mode="right"), time_limit=15)).valid
+
+
+def test_default_groups_by_type_and_beats_tiling(train_dir):
+    """Cùng hạn giờ: mặc định (gom theo loại) xếp được nhiều bộ hơn cách xếp khối trên một rập train."""
+    p = load_problem(train_dir / "set_000062.json")
+    n = {s: verify(p, solve(p, SolverConfig(strategy=s), time_limit=20)).n for s in ("grouped", "tiling")}
+    assert SolverConfig().strategy == "grouped" and n["grouped"] > n["tiling"]
+
+
+def test_grouped_falls_back_to_tiling_when_search_gives_up(example_problem, monkeypatch):
+    """Gom theo loại bỏ cuộc thì vẫn chạy đủ cách xếp khối như cũ."""
+    import nesting.solver as solver_mod
+    monkeypatch.setattr(solver_mod, "search_grouped", lambda *a: None)
+    calls = _count_calls(monkeypatch, "pack_module")
+    assert verify(example_problem, solve(example_problem, time_limit=5)).n >= 40 and len(calls) > 1
+
+
+def test_jagged_problem_skips_grouped(monkeypatch):
+    import nesting.solver as solver_mod
+    spikes = tuple((r * math.cos(i * math.pi / 64), r * math.sin(i * math.pi / 64))
+                   for i, r in enumerate([300.0, 150.0] * 64))
+    calls = _count_calls(monkeypatch, "search_grouped")
+    solve(Problem(6000, 1500, (PieceType("GAI", 1, spikes, None),)), time_limit=2)
+    assert not calls

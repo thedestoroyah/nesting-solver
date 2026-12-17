@@ -1,4 +1,6 @@
 """Chỉ mục va chạm giữa các hình nới đã đặt."""
+import copy
+
 import numpy as np
 import shapely
 from shapely import STRtree
@@ -35,6 +37,13 @@ class CollisionIndex:
         """Thêm một hình nới (đỉnh vỏ ngoài đã dời tới vị trí đặt)."""
         self._polys.append(shapely.Polygon(exterior))
         self._tree = None
+
+    def copy(self) -> "CollisionIndex":
+        """Bản sao độc lập: thêm hoặc bỏ hình ở bản này không ảnh hưởng bản kia."""
+        new = copy.copy(self)
+        new._polys, new._grid = list(self._polys), self._grid.copy()
+        new.scan_start, new.free_cache = dict(self.scan_start), dict(self.free_cache)
+        return new
 
     def truncate(self, size: int) -> None:
         """Bỏ các hình thêm sau mốc size (dùng để hoàn tác một bộ đặt dở)."""
