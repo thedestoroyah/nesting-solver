@@ -212,7 +212,14 @@ Từ CSV của `bench` chạy với nhiều `config`: trích đặc trưng của
 - *300 đề ngẫu nhiên, hạn 6 s* (17/12, `nesting-solver-trajnfp/comparison/diff_fuzz.py`): cả hai bản không sập, không có lời giải sai. 46 đề giảm bộ; chạy lại đúng 46 đề đó ở hạn 100 s thì 7 tăng / 34 bằng / 5 giảm, tổng số bộ ngang nhau.
 - *Lỗi vượt hạn giờ, sửa ở `a6a0b6f`* (có sẵn từ `757b723`, lộ ra nhờ đề ngẫu nhiên): `surely_hits` tô lưới ô cho mọi mảnh trên tấm trong một lần gọi. Mảnh viền gồ ghề tốn tới 12 ms mỗi lần tô, nên tấm vài nghìn mảnh giữ solver hàng chục giây không dừng được (một đề mất 128 s). Giờ mỗi lần gọi chỉ tô 4 mảnh. 1.152 khối và 96 lần lấp trên 24 file giống hệt từng tọa độ trước và sau khi sửa. Giới hạn còn lại: lời giải hàng chục nghìn mảnh tí hon tốn thêm tới ~11 s sau hạn cho bước kiểm tra cuối.
 - Các số so với `main` đo ở `dc2aa70` và `d581953`; các commit sau đó chỉ thêm xử lý mảnh bé hơn 0,001 mm và bản sửa ở trên.
-- *Hướng tiếp theo, chưa duyệt:* xếp n bộ một lúc, gom mọi bản sao của một loại mảnh (loại lớn trước) rồi leo đồi trên thứ tự loại. Thử nghiệm ngoài bản chính, cùng placer NFP, hạn 100 s: 78,21% so với 74,55% trên 24 file (16 / 8 / 0) và 79,12% so với 75,58% trên 100 đề mới (59 / 38 / 3). Giả định "xếp toàn tấm không kịp trong Python" ở mục 4 không còn đúng khi có NFP nhanh: một lượt đặt ~350 mảnh chỉ mất 2–5 s.
+- *Bước tiếp theo:* gom theo loại mảnh, xem ngay dưới.
+
+**Gom theo loại mảnh (17/12, `nesting/grouped.py`, `SolverConfig.strategy="grouped"`, mặc định):**
+- Đặt n bộ một lúc, hết mọi bản sao của một loại mới sang loại sau; leo đồi trên (thứ tự loại, kiểu hướng) với điểm là diện tích đặt được ở mục tiêu n + 1 bộ. Giả định "xếp toàn tấm không kịp trong Python" ở mục 4 không còn đúng: một lượt ~350 mảnh chỉ mất 2–5 s nhờ NFP nhanh.
+- Chia giờ: 5% xếp khối lấy lời giải an toàn, tới 80% gom theo loại, còn lại xếp khối và lấp chỗ. Đo 80% và 100% cho cùng kết quả trên 44 file chỉnh. Đề lởm chởm, hoặc lượt đầu mất quá 40% thời gian, thì quay về xếp khối.
+- *100 file (seed 2026), hạn 100 s:* 73,75% → **77,71%**, +3,96 (+3,30…+4,63), 66 / 33 / 1. Hạn 30 s: 72,29% → 75,87%. 100 đề mới: 75,58% → 79,53%, 61 / 39 / 0. `results/grouped_*.csv`.
+- *Đã thử, chưa đưa vào:* giữ mảnh lớn trong hàng ngang cố định (78,68% so với 78,53% trên 44 file, trong mức nhiễu); ưu tiên sửa loại vừa bị thiếu chỗ (không hơn).
+- *Yếu:* đề hàng nghìn mảnh nhỏ (`many_small_40`: 228 → 193 bộ).
 - *Đã đo và không áp dụng:* "hòa mép phải thì lấy chỗ thấp hơn" (khối dài thêm 0,3%, số bộ giảm); bớt điểm tới 2 mm và lấp chỗ bằng BLF trên đề nhiễu (không hơn).
 
 ### 5.10 Phân công và lịch (đề xuất, nhóm tự chỉnh)

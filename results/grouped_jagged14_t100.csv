@@ -1,0 +1,15 @@
+file,n,n_max,ratio,utilization,runtime_s,valid,config_id
+blob20_30loai.json,8,12,0.6667,0.6347,98.32,True,grouped-both-fe6a31
+blob256_8loai.json,10,19,0.5263,0.5130,100.13,True,grouped-both-fe6a31
+blob40_30loai.json,9,13,0.6923,0.6885,98.86,True,grouped-both-fe6a31
+blob64_10loai.json,9,16,0.5625,0.5618,100.11,True,grouped-both-fe6a31
+moc_cau_120.json,49,90,0.5444,0.5431,100.27,True,grouped-both-fe6a31
+nhieu256_000119.json,14,19,0.7368,0.7331,100.41,True,grouped-both-fe6a31
+nhieu256_000321.json,10,13,0.7692,0.7211,100.21,True,grouped-both-fe6a31
+nhieu256_000403.json,28,39,0.7179,0.7132,100.61,True,grouped-both-fe6a31
+nhieu256_000604.json,18,23,0.7826,0.7595,100.32,True,grouped-both-fe6a31
+nhieu256_chuL.json,71,111,0.6396,0.6394,100.49,True,grouped-both-fe6a31
+quet256_119_rung0.5.json,14,19,0.7368,0.7328,100.46,True,grouped-both-fe6a31
+quet256_321_rung0.3.json,10,13,0.7692,0.7214,100.21,True,grouped-both-fe6a31
+rang_luoc_252.json,20,45,0.4444,0.4378,100.38,True,grouped-both-fe6a31
+tron_lan_30loai.json,9,15,0.6000,0.5783,100.13,True,grouped-both-fe6a31
