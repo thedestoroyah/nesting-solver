@@ -1,0 +1,4 @@
+-r ../eda/requirements.txt
+python-docx==1.2.0
+PyMuPDF==1.28.2
+pywin32==312; platform_system=="Windows"

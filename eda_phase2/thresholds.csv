@@ -1,0 +1,13 @@
+kind,gap,accept
+cc,1.0,True
+cp,1.0,True
+pp,1.0,True
+cc,1.00001,True
+cp,1.00001,True
+pp,1.00001,True
+cc,0.9999995,True
+cp,0.9999995,True
+pp,0.9999995,True
+cc,0.999998,False
+cp,0.999998,False
+pp,0.999998,False
