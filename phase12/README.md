@@ -6,13 +6,13 @@ Phiên bản `a2d9791eb75d6964` chạy trên 1.000 tệp từ `set_000000.json` 
 | --- | ---: |
 | JSON hợp lệ theo log checker | 1.000 / 1.000 |
 | Tổng số bộ hoàn chỉnh | 18.197 |
+| **Tỷ lệ đạt cận diện tích** | **18.197 / 22.508 = 80,8468%** |
 | Tỷ lệ diện tích vải sử dụng trung bình | 78,3748% |
 | Tổng WA (mm²) | 1.946.266.326,81 |
-| Tổng cận trên theo diện tích | 22.508 bộ |
 | Runtime trung bình / lớn nhất | 101,10 / 102,37 giây |
 | Timeout | 0 |
 
-Xem [summary.json](evaluation/summary.json) để lấy số liệu gốc. Với từng input, WA = 9.000.000 − n × diện tích một bộ, tính bằng mm². Tỷ lệ đạt cận so sánh số bộ với cận trên. Chưa có trường hợp nào được chứng minh tối ưu trong lần chạy này.
+Xem [summary.json](evaluation/summary.json) để lấy số liệu gốc. Với từng input, WA = 9.000.000 − n × diện tích một bộ, tính bằng mm². Tỷ lệ đạt cận bằng tổng số bộ hoàn chỉnh chia cho tổng cận diện tích của 1.000 input. Mỗi cận được tính bằng cách lấy phần nguyên của 9.000.000 chia cho diện tích một bộ. Chưa có bằng chứng có thể xếp đủ 22.508 bộ.
 
 ## Nội dung
 
