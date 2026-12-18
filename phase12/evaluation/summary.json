@@ -1,0 +1,42 @@
+{
+  "completed": 1000,
+  "phase12_completed": 1000,
+  "version": "a2d9791eb75d6964",
+  "versions": [
+    "a2d9791eb75d6964"
+  ],
+  "phase12_source_sha256": "a2d9791eb75d69641beb56a2f968f947bf684a377c8cf9876a2c8dee11a3048f",
+  "phase12_budget_s": 100,
+  "seed": 2026,
+  "checker_sha256": "db342bf2d90610ffe57d47591fff0f12cb1dba50479ca769f1dbf14a537bb338",
+  "total_sets": 18197,
+  "initial_sets": 17837,
+  "area_upper": 22508,
+  "geometry_upper": 22508,
+  "ratio": 0.808468100231029,
+  "ratio_pct": 80.84681002310289,
+  "attainment_pct": 80.84681002310289,
+  "total_WA_mm2": 1946266326.8116286,
+  "mean_utilization_pct": 78.3748185909819,
+  "valid": 1000,
+  "timeouts": 0,
+  "runtime_mean_s": 101.09634468189002,
+  "runtime_p95_s": 101.7408289821492,
+  "runtime_p99_s": 102.12684754331032,
+  "runtime_max_s": 102.36502461300188,
+  "peak_mib": 130.96484375,
+  "proven_optimal": 0,
+  "empty": 0,
+  "lowest": [
+    "set_000948.json",
+    "set_000854.json",
+    "set_000659.json",
+    "set_000995.json",
+    "set_000822.json",
+    "set_000791.json",
+    "set_000167.json",
+    "set_000243.json",
+    "set_000751.json",
+    "set_000968.json"
+  ]
+}
