@@ -1,0 +1,17 @@
+file,n,n_max,ratio,utilization,runtime_s,valid,config_id
+T055_r1.json,9,10,0.9000,0.8580,100.05,True,grouped-both-10cb44
+T055_r2.json,8,10,0.8000,0.7626,100.04,True,grouped-both-10cb44
+T055_r3.json,9,10,0.9000,0.8580,100.08,True,grouped-both-10cb44
+T055_r4.json,8,10,0.8000,0.7626,100.05,True,grouped-both-10cb44
+blob40_r1.json,9,13,0.6923,0.6885,93.77,True,grouped-both-10cb44
+blob40_r2.json,9,13,0.6923,0.6885,94.86,True,grouped-both-10cb44
+blob40_r3.json,9,13,0.6923,0.6885,93.78,True,grouped-both-10cb44
+blob40_r4.json,9,13,0.6923,0.6885,93.78,True,grouped-both-10cb44
+set_000439_r1.json,22,25,0.8800,0.8694,100.26,True,grouped-both-10cb44
+set_000439_r2.json,22,25,0.8800,0.8694,100.10,True,grouped-both-10cb44
+set_000439_r3.json,22,25,0.8800,0.8694,100.10,True,grouped-both-10cb44
+set_000439_r4.json,22,25,0.8800,0.8694,100.27,True,grouped-both-10cb44
+set_000447_r1.json,30,37,0.8108,0.8098,100.38,True,grouped-both-10cb44
+set_000447_r2.json,31,37,0.8378,0.8368,100.30,True,grouped-both-10cb44
+set_000447_r3.json,30,37,0.8108,0.8098,100.17,True,grouped-both-10cb44
+set_000447_r4.json,30,37,0.8108,0.8098,100.15,True,grouped-both-10cb44

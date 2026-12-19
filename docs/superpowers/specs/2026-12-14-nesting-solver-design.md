@@ -244,8 +244,26 @@ Từ CSV của `bench` chạy với nhiều `config`: trích đặc trưng của
 
 - *300 đề ngẫu nhiên, hạn 6 s* (`diff_fuzz.py`): không sập, không lời giải sai, lâu nhất 10,3 s; so với đời 4: 206 tăng / 70 bằng / 24 giảm.
 - *So với solver đầy đủ của Dang (cùng đề, một seed):* 44 file chỉnh 79,08% (TB 3 seed) so với 79,41%; 100 file 78,24% so với 78,69%; 100 đề mới 79,60% so với 80,02%.
-- *Yếu:* mảnh dài nằm xiên kém khít trên lưới dải (`long_diagonal` 34 → 26 bộ, `stars` 43 → 39).
+- *Yếu:* mảnh dài nằm xiên kém khít trên lưới dải (`long_diagonal` 34 → 26 bộ, `stars` 43 → 39). Đã sửa cho đề ít loại mảnh, xem ngay dưới.
 - *Đã thử, không đưa vào* (`results/scan_nfpfallback_*`, `scan_repack_dev44_t100.csv`, `scan_probe_calibration.csv`): xếp lại thứ tự tốt nhất bằng NFP ở cuối (79,32% so với 79,41% trên 44 file); chuyển sang NFP khi kernel 15 s không thêm bộ (13 đề tổng hợp +1,73 nhưng 100 file −0,28; 280 đề bằng nhau); thêm "cú đá" khi leo đồi đứng yên (chênh ±0,1); chọn NFP bằng một lượt thăm dò (lợi ~+0,06, đoán sai ở `dodecagons`).
+
+**Dùng giờ thừa cho NFP (19/12, sau đời 5):**
+- *Vấn đề:* đề ít loại mảnh có ít thứ tự để thử, kernel thử hết sau vài giây rồi pha gom dừng.
+- *Cách làm:* `search_grouped` trả True khi dừng vì đã thử hết thứ tự. Khi đó, nếu đề dùng được NFP, `solve` chạy tiếp `search_grouped` với `Packer` đặt bằng NFP tới mốc 80%, từ số bộ kernel đã đạt. Kernel hết giờ hoặc một lượt quá chậm thì không chạy thêm. Khác phương án dự phòng 15 s đã bỏ, cách này không cắt giờ của kernel; phần giờ dùng thêm lấy từ bước xếp khối và lấp chỗ.
+- *Kết quả so với đời 5, hạn 100 s* (`results/spare_*_t100.csv`), cột cuối là số đề chuyển sang NFP:
+
+| Tập | Đời 5 → mới | Chênh (95% CI) | Tăng/bằng/giảm | Chuyển NFP |
+|---|---|---|---|---|
+| 13 đề tổng hợp | 64,10% → **65,77%** | +1,67 (+0,53…+3,04) | 6 / 7 / 0 | 10 |
+| 14 đề lởm chởm | 67,87% → 68,49% | +0,63 (0,00…+1,80) | 2 / 12 / 0 | 1 |
+| 9 đề rập dày 256 điểm | 79,62% → 79,62% | 0 | 0 / 9 / 0 | 0 |
+| 100 đề mới | 80,02% → 79,93% | −0,10 (−0,29…0,00) | 0 / 99 / 1 | 12 |
+| 44 file chỉnh | 79,41% → 79,26% | −0,15 (−0,39…0,00) | 0 / 42 / 2 | 3 |
+| 100 file train | 78,69% → 78,72% | +0,03 (0,00…+0,09) | 1 / 99 / 0 | 8 |
+
+- Trong 34 đề chuyển sang NFP: 8 tăng, 26 bằng, 0 giảm. Tăng: `long_diagonal` 26 → 34, `circles_small` 344 → 365, `stars` 39 → 43, `C_shapes` 83 → 86, `thin_strips` 80 → 82, `gon256_r100` 113 → 114, `moc_cau_120` 48 → 49, `set_000880` 25 → 26. 13 đề tổng hợp giờ không đề nào kém đời 4 (3 / 10 / 0).
+- Bốn đề đổi 1 bộ mà không chuyển sang NFP (`T055`, `set_000439`, `set_000447` giảm, `blob40_30loai` tăng) là dao động giữa các lần chạy: chạy lại mỗi đề 4 lần, mã cũ cũng dao động 1 bộ ở cả bốn đề (`results/spare_repeat_old_t100.csv`, `spare_repeat_new_t100.csv`).
+- *Không giúp:* 10 đề đối kháng của bộ 100 đề mới. 9 đề chuyển sang NFP, không đề nào thêm bộ.
 
 ### 5.10 Phân công và lịch (đề xuất, nhóm tự chỉnh)
 
