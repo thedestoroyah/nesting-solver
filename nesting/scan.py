@@ -24,6 +24,7 @@ _NATIVE = Path(__file__).with_name("native")
 _SHEET = (6000, 1500)        # kích thước kernel gắn cứng
 _WEIGHT = 10.0               # trọng số vị trí x như toán tử grouped của Dang
 _MAX_ANGLES = 8
+_MAX_COPIES = 100_000         # trần mỗi lần gọi, vì bộ đệm cấp theo số này; 100 s chỉ đặt được khoảng 23.000 mảnh
 _lib = None                  # None: chưa thử; False: không dựng được
 
 
@@ -119,9 +120,10 @@ class ScanPlacer:
             save: mã để lưu trạng thái sau khi đặt; -1 nếu không lưu.
 
         Returns:
-            Các cặp (pose, Placed) theo thứ tự đặt; ít hơn count nếu hết chỗ hoặc hết giờ.
+            Các cặp (pose, Placed) theo thứ tự đặt; ít hơn count nếu hết chỗ, hết giờ, hoặc count quá _MAX_COPIES.
         """
         i = self._index[type_id]
+        count = min(count, _MAX_COPIES)
         by_theta = {float(o.theta): o for o in orients[:_MAX_ANGLES]}
         angles = np.zeros((count, _MAX_ANGLES))
         angles[:, :len(by_theta)] = list(by_theta)

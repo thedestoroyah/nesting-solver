@@ -1,4 +1,6 @@
 """Bộ đặt mảnh quét hàng (kernel C++ của Dang): hợp lệ, đổi tọa độ đúng, lùi về NFP khi không dùng được."""
+import time
+
 import numpy as np
 import pytest
 
@@ -59,6 +61,14 @@ def test_circle_center_is_kept():
 
 def test_unavailable_for_other_sheet_sizes():
     assert ScanPlacer.create(Problem(3000, 1500, (rect("A", 100, 100),))) is None
+
+
+def test_fill_survives_an_absurd_copy_count():
+    """Mảnh tí hon có cận trên hàng trăm triệu bộ: không được xin bộ nhớ theo con số đó (từng làm hết RAM máy)."""
+    tiny = Problem(6000, 1500, (PieceType("T", 1, regular_polygon(8, 0.08), None),))
+    scan = scan_or_skip(tiny)
+    got = scan.fill([], "T", build_orientations(tiny, "right", 0.005, 4)["T"], 10**12, time.monotonic() + 0.5)
+    assert len(got) > 100
 
 
 def test_packer_with_scan_returns_complete_valid_sets():
