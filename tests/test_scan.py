@@ -85,6 +85,37 @@ def test_solve_with_scan_gives_valid_layout():
     assert report.valid and report.n > 0
 
 
+# Thanh dài hơn tấm vải nên phải nằm xiên: kernel quét hàng xếp kém, và chỉ hai loại nên nó thử hết thứ tự rất nhanh.
+LONG = Problem(6000, 1500, (rect("LONG", 6100, 30), rect("R", 100, 100, qty=2)))
+
+
+def _spy_search(monkeypatch, result=None):
+    """Ghi lại kernel của từng lần gọi search_grouped; result khác None thì trả luôn giá trị đó thay vì tìm thật."""
+    import nesting.solver as solver_mod
+    kernels, real = [], solver_mod.search_grouped
+
+    def spy(packer, *args):
+        kernels.append(packer.scan)
+        return real(packer, *args) if result is None else result
+    monkeypatch.setattr(solver_mod, "search_grouped", spy)
+    return kernels
+
+
+def test_nfp_takes_the_time_left_after_the_kernel_tried_every_order(monkeypatch):
+    scan_or_skip(LONG)
+    kernels = _spy_search(monkeypatch)
+    report = verify(LONG, solve(LONG, time_limit=30))
+    assert len(kernels) == 2 and kernels[0] is not None and kernels[1] is None
+    assert report.valid and report.n > 10   # kernel một mình chỉ được 10 bộ
+
+
+def test_nfp_is_not_tried_when_the_kernel_ran_out_of_time(monkeypatch):
+    scan_or_skip(MIXED)
+    kernels = _spy_search(monkeypatch, result=False)
+    solve(MIXED, time_limit=2)
+    assert len(kernels) == 1
+
+
 def test_solve_rejects_unknown_grouped_placer():
     with pytest.raises(ValueError):
         solve(MIXED, SolverConfig(grouped_placer="gpu"), time_limit=1)

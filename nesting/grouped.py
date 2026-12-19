@@ -154,16 +154,19 @@ def _first_layout(packer: Packer, n_best: int, n_max: int, offer: Callable, dead
 
 
 def search_grouped(packer: Packer, n_best: int, n_max: int, offer: Callable[[list[list[Placed]]], None],
-                   seed: int = 0) -> None:
+                   seed: int = 0) -> bool:
     """Tìm cách xếp được nhiều hơn n_best bộ, báo từng lời giải tốt hơn qua offer; chạy tới hạn của packer.
 
     Leo đồi trên thứ tự loại: nhắm n + 1 bộ, giữ thay đổi nào không làm giảm diện tích đặt được, đủ bộ thì tăng n.
     Dừng sớm khi đạt n_max, khi một lượt quá chậm, hoặc khi không còn thứ tự nào mới để thử.
+
+    Returns:
+        True nếu dừng vì đã thử hết thứ tự (còn giờ mà packer này không tìm thêm được gì); ngược lại False.
     """
     now = time.monotonic()
     n_best = _first_layout(packer, n_best, n_max, offer, now + _TRIAL_SHARE * (packer.deadline - now))
     if n_best is None:
-        return
+        return False
     rnd, queue = random.Random(seed), packer.start_orders()
     best_score, current, seen = -1.0, queue[0], set()
     while n_best < n_max:
@@ -172,11 +175,11 @@ def search_grouped(packer: Packer, n_best: int, n_max: int, offer: Callable[[lis
         else:
             genome = next((g for _ in range(_MAX_REPEATS) if (g := packer.mutate(current, rnd)) not in seen), None)
             if genome is None:
-                return
+                return True
         seen.add(genome)
         sets, score = packer.pack(n_best + 1, genome, best_score)
         if score is None:
-            return
+            return False
         if sets:
             offer(sets)
             n_best += 1
@@ -184,3 +187,4 @@ def search_grouped(packer: Packer, n_best: int, n_max: int, offer: Callable[[lis
             best_score, seen, queue = -1.0, set(), [genome, *packer.start_orders()]
         elif score >= best_score:
             best_score, current = score, genome
+    return False

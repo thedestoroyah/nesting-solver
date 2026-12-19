@@ -96,7 +96,12 @@ def test_search_gives_up_when_a_pass_is_too_slow():
     assert not found and time.monotonic() - start < 2.5
 
 
-def test_search_stops_when_every_order_was_tried():
+def test_search_stops_and_says_so_when_every_order_was_tried():
     start = time.monotonic()
-    run_search(Problem(6000, 1500, (PieceType("H", 1, regular_polygon(6, 340), None),)), 30)
+    problem = Problem(6000, 1500, (PieceType("H", 1, regular_polygon(6, 340), None),))
+    assert search_grouped(packer_of(problem, start + 30), 0, upper_bound(problem), lambda sets: None) is True
     assert time.monotonic() - start < 10
+
+
+def test_search_says_no_when_time_ran_out():
+    assert search_grouped(packer_of(TWO_RECTS, time.monotonic() + 1), 0, 19, lambda sets: None) is False

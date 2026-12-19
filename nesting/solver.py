@@ -5,6 +5,7 @@ import itertools
 import json
 import time
 from dataclasses import dataclass
+from functools import partial
 
 from nesting.collision import CollisionIndex
 from nesting.geometry import Orientation, build_orientations
@@ -186,9 +187,12 @@ def solve(problem: Problem, config: SolverConfig = SolverConfig(), time_limit: f
         if config.strategy == "grouped" and (nfp_usable or scan):
             start = deadline - time_limit
             _tile_layouts(problem, orient_sets, config, places, search, start + _SAFE_SHARE * time_limit)
-            packer = Packer(problem, orient_sets[0], orient_sets[-1], nfp_place, start + _GROUP_SHARE * time_limit,
-                            scan=scan)
-            search_grouped(packer, len(search.best), search.n_max, search.offer)
+            group = partial(Packer, problem, orient_sets[0], orient_sets[-1], nfp_place,
+                            start + _GROUP_SHARE * time_limit)
+            tried_all = search_grouped(group(scan=scan), len(search.best), search.n_max, search.offer)
+            # Đề ít loại: kernel thử hết thứ tự sau vài giây. NFP chậm hơn nhưng đặt chính xác hơn, nên dùng giờ thừa.
+            if tried_all and scan and nfp_usable:
+                search_grouped(group(), len(search.best), search.n_max, search.offer)
         left = deadline - time.monotonic()
         layouts = _tile_layouts(problem, orient_sets, config, places, search, deadline - (1 - _TILE_FRAC) * left)
         _fill_layouts(problem, layouts, search, place_by[config.fill_placer])

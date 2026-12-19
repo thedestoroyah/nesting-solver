@@ -185,4 +185,4 @@ def test_jagged_problem_groups_with_scan_kernel(monkeypatch):
         pytest.skip("không dựng được kernel C++ (thiếu g++?)")
     calls = _count_calls(monkeypatch, "search_grouped")
     out = solve(JAGGED, SolverConfig(grouped_placer="scan"), time_limit=4)
-    assert calls and verify(JAGGED, out).valid
+    assert len(calls) == 1 and verify(JAGGED, out).valid   # thử hết thứ tự cũng không chuyển sang NFP
