@@ -12,12 +12,14 @@ from nesting.grouped import Packer, search_grouped
 from nesting.model import DEFAULT_DELTA, DEFAULT_QUAD_SEGS, Placement, Problem, upper_bound
 from nesting.placer import Placed, Region, place_bottom_left
 from nesting.placer_nfp import NfpPlacer
+from nesting.scan import ScanPlacer
 from nesting.sequential import pack_sets, piece_sequence
 from nesting.tiling import pack_module, pair_modules, rotate_module, tile
 from nesting.verify import verify
 
 STRATEGIES = ("grouped", "tiling", "sequential")
 PLACERS = ("blf", "nfp")
+GROUPED_PLACERS = ("nfp", "scan")
 _ANGLE_SETS = {"both": ("right", "bbox")}   # "bbox" chứa "right", nhưng BLF tham lam nên mỗi tập góc thắng ở file khác nhau
 _TILE_FRAC = 0.6    # phần hạn giờ tối đa cho việc xếp và nhân bản khối; còn lại để lấp chỗ trống
 _SAFE_SHARE = 0.05  # phần hạn giờ để xếp khối lấy lời giải an toàn trước khi gom theo loại
@@ -40,6 +42,7 @@ class SolverConfig:
     delta: float = DEFAULT_DELTA
     quad_segs: int = DEFAULT_QUAD_SEGS
     alternate: bool = True                     # thử thêm khối đôi: khối + khối xoay 180° (xếp đầu đuôi)
+    grouped_placer: str = "scan"               # "scan" (kernel quét hàng C++, nhanh ~10 lần; lùi về nfp nếu thiếu) | "nfp"
 
 
 def config_from_dict(d: dict) -> SolverConfig:
@@ -150,12 +153,14 @@ def solve(problem: Problem, config: SolverConfig = SolverConfig(), time_limit: f
         Danh sách Placement đã qua verify (valid), set_id liên tục từ 1; rỗng nếu không xếp được bộ nào.
 
     Raises:
-        ValueError: config.strategy, config.placers hoặc config.fill_placer không hợp lệ.
+        ValueError: config.strategy, config.placers, config.fill_placer hoặc config.grouped_placer không hợp lệ.
     """
     if config.strategy not in STRATEGIES:
         raise ValueError(f"strategy không hợp lệ: {config.strategy!r}")
     if not config.placers or not {*config.placers, config.fill_placer} <= set(PLACERS):
         raise ValueError(f"placer không hợp lệ: {config.placers!r}, {config.fill_placer!r}")
+    if config.grouped_placer not in GROUPED_PLACERS:
+        raise ValueError(f"grouped_placer không hợp lệ: {config.grouped_placer!r}")
     deadline = time.monotonic() + time_limit
     if not problem.pieces:
         return []
@@ -176,11 +181,13 @@ def solve(problem: Problem, config: SolverConfig = SolverConfig(), time_limit: f
         search.offer(pack_sets(orients, seq, Region(0, 0, problem.L, problem.W), CollisionIndex(), [],
                                search.n_max, deadline, places[0]))
     else:
-        # BLF quá chậm để đặt cả tấm nhiều lượt, nên đề lởm chởm chỉ xếp khối.
-        if config.strategy == "grouped" and nfp_usable:
+        # BLF quá chậm để đặt cả tấm nhiều lượt, nên đề lởm chởm chỉ xếp khối (trừ khi có kernel quét hàng).
+        scan = ScanPlacer.create(problem) if config.strategy == "grouped" and config.grouped_placer == "scan" else None
+        if config.strategy == "grouped" and (nfp_usable or scan):
             start = deadline - time_limit
             _tile_layouts(problem, orient_sets, config, places, search, start + _SAFE_SHARE * time_limit)
-            packer = Packer(problem, orient_sets[0], orient_sets[-1], nfp_place, start + _GROUP_SHARE * time_limit)
+            packer = Packer(problem, orient_sets[0], orient_sets[-1], nfp_place, start + _GROUP_SHARE * time_limit,
+                            scan=scan)
             search_grouped(packer, len(search.best), search.n_max, search.offer)
         left = deadline - time.monotonic()
         layouts = _tile_layouts(problem, orient_sets, config, places, search, deadline - (1 - _TILE_FRAC) * left)

@@ -81,13 +81,17 @@ def test_default_tries_every_combination_with_blf_first(train_file, monkeypatch)
 
 
 def test_jagged_problem_uses_only_blf_and_tries_each_combination_once(monkeypatch):
-    """Viền quá lởm chởm thì NFP không chính xác: bỏ hẳn NFP, không chạy BLF hai lần cho cùng một cấu hình."""
+    """Viền quá lởm chởm thì NFP không chính xác: bỏ hẳn NFP, không chạy BLF hai lần cho cùng một cấu hình.
+
+    Ghim placer "nfp" cho pha gom: với kernel quét hàng, pha gom vẫn chạy nên pha xếp khối có hai lượt.
+    """
     import nesting.solver as solver_mod
     spikes = tuple((r * math.cos(i * math.pi / 64), r * math.sin(i * math.pi / 64))
                    for i, r in enumerate([100.0, 50.0] * 64))
     places = []
     monkeypatch.setattr(solver_mod, "pack_module", lambda *args: places.append(args[-1]))
-    solve(Problem(6000, 1500, (PieceType("GAI", 1, spikes, None), rect("R", 60, 80))), time_limit=40)
+    solve(Problem(6000, 1500, (PieceType("GAI", 1, spikes, None), rect("R", 60, 80))), SolverConfig(grouped_placer="nfp"),
+          time_limit=40)
     assert len(places) == 2 * 2 * 2 * 3 and set(places) == {place_bottom_left}
 
 
@@ -163,10 +167,22 @@ def test_grouped_falls_back_to_tiling_when_search_gives_up(example_problem, monk
     assert verify(example_problem, solve(example_problem, time_limit=5)).n >= 40 and len(calls) > 1
 
 
-def test_jagged_problem_skips_grouped(monkeypatch):
-    import nesting.solver as solver_mod
-    spikes = tuple((r * math.cos(i * math.pi / 64), r * math.sin(i * math.pi / 64))
-                   for i, r in enumerate([300.0, 150.0] * 64))
+JAGGED = Problem(6000, 1500, (PieceType("GAI", 1, tuple((r * math.cos(i * math.pi / 64), r * math.sin(i * math.pi / 64))
+                                                        for i, r in enumerate([300.0, 150.0] * 64)), None),))
+
+
+def test_jagged_problem_skips_grouped_without_scan_kernel(monkeypatch):
+    """Không có kernel quét hàng thì đề lởm chởm chỉ xếp khối: BLF quá chậm để đặt cả tấm nhiều lượt."""
     calls = _count_calls(monkeypatch, "search_grouped")
-    solve(Problem(6000, 1500, (PieceType("GAI", 1, spikes, None),)), time_limit=2)
+    solve(JAGGED, SolverConfig(grouped_placer="nfp"), time_limit=2)
     assert not calls
+
+
+def test_jagged_problem_groups_with_scan_kernel(monkeypatch):
+    """Kernel quét hàng không cần NFP, nên đề lởm chởm vẫn được gom theo loại."""
+    from nesting.scan import ScanPlacer
+    if ScanPlacer.create(JAGGED) is None:
+        pytest.skip("không dựng được kernel C++ (thiếu g++?)")
+    calls = _count_calls(monkeypatch, "search_grouped")
+    out = solve(JAGGED, SolverConfig(grouped_placer="scan"), time_limit=4)
+    assert calls and verify(JAGGED, out).valid

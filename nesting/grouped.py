@@ -13,6 +13,7 @@ from nesting.collision import CollisionIndex
 from nesting.geometry import Orientation
 from nesting.model import Problem, piece_area, set_area
 from nesting.placer import Placed, Region
+from nesting.scan import ScanPlacer
 
 Genome = tuple[tuple[str, str], ...]   # thứ tự đặt: (tên loại, kiểu hướng) của từng loại
 
@@ -49,8 +50,10 @@ def _orient_kinds(right: list[Orientation], bbox: list[Orientation]) -> dict[str
 class Packer:
     """Đặt n bộ theo một thứ tự loại; nhớ trạng thái sau từng loại để lượt sau chỉ làm lại từ chỗ khác nhau."""
 
-    def __init__(self, problem: Problem, right: dict, bbox: dict, place: Callable, deadline: float) -> None:
-        self.place, self.deadline = place, deadline
+    def __init__(self, problem: Problem, right: dict, bbox: dict, place: Callable, deadline: float,
+                 scan: ScanPlacer | None = None) -> None:
+        """scan: nếu có, đặt cả loạt bản sao bằng kernel quét hàng thay cho place (nhanh hơn ~10 lần)."""
+        self.place, self.deadline, self.scan = place, deadline, scan
         self.region = Region(0, 0, problem.L, problem.W)
         self.quantity = {p.id: p.quantity for p in problem.pieces}
         self.area = {p.id: piece_area(p) for p in problem.pieces}
@@ -82,20 +85,14 @@ class Packer:
         while keep < len(self.trail) and self.trail[keep][0] == genome[keep]:
             keep += 1
         del self.trail[keep:]
-        _, index, pool, by_type, lost = self.trail[-1] if keep else (None, CollisionIndex(), [], {}, 0.0)
-        for t, kind in genome[keep:]:
-            index, pool, by_type = index.copy(), list(pool), dict(by_type)
+        empty = [] if self.scan else CollisionIndex()
+        _, index, pool, by_type, lost = self.trail[-1] if keep else (None, empty, [], {}, 0.0)
+        for pos, (t, kind) in enumerate(genome[keep:], start=keep):
             want = n * self.quantity[t]
-            mine = by_type[t] = []
-            while len(mine) < want:
-                p = self.place(self.kinds[t][kind], self.region, index, pool, deadline)
-                if time.monotonic() > deadline:
-                    return None, None
-                if p is None:
-                    break
-                index.add(p.exterior())
-                pool.append(p)
-                mine.append(p)
+            index, mine = self._place_type(t, kind, want, index, pool, pos, deadline)
+            if mine is None:
+                return None, None
+            pool, by_type = pool + mine, {**by_type, t: mine}
             lost += (want - len(mine)) * self.area[t]
             if n * self.set_area - lost < at_least:
                 return None, n * self.set_area - lost
@@ -104,6 +101,29 @@ class Packer:
             return None, n * self.set_area - lost
         return [[p for t, q in self.quantity.items() for p in by_type[t][i * q:(i + 1) * q]] for i in range(n)], \
             n * self.set_area
+
+    def _place_type(self, t: str, kind: str, want: int, index, pool: list[Placed], pos: int, deadline: float):
+        """Đặt tối đa want bản sao của loại t; trả (trạng thái mới, các mảnh đặt được), hoặc (None, None) khi hết giờ.
+
+        Trạng thái là CollisionIndex với placer NFP, hoặc danh sách pose với kernel quét hàng. Kernel lưu trạng thái
+        sau vị trí pos với mã pos + 1, nên lượt sau có chung phần đầu chỉ việc nạp lại (khớp với self.trail).
+        """
+        if self.scan:
+            got = self.scan.fill(index, t, self.kinds[t][kind], want, deadline, prev=pos if pos else -1, save=pos + 1)
+            if time.monotonic() > deadline:
+                return None, None
+            return index + [pose for pose, _ in got], [p for _, p in got]
+        index, obstacles, mine = index.copy(), list(pool), []
+        while len(mine) < want:
+            p = self.place(self.kinds[t][kind], self.region, index, obstacles, deadline)
+            if time.monotonic() > deadline:
+                return None, None
+            if p is None:
+                break
+            index.add(p.exterior())
+            obstacles.append(p)
+            mine.append(p)
+        return index, mine
 
     def mutate(self, genome: Genome, rnd: random.Random) -> Genome:
         """Đổi một hoặc hai chỗ: hoán vị hai loại gần nhau, hoặc đổi kiểu hướng của một loại."""
