@@ -1,0 +1,14 @@
+file,n,n_max,ratio,utilization,runtime_s,valid,config_id
+C_shapes.json,83,110,0.7545,0.7525,100.10,True,grouped-both-10cb44
+L_shapes_nest.json,47,57,0.8246,0.8105,100.12,True,grouped-both-10cb44
+circles_large.json,10,13,0.7692,0.7172,11.53,True,grouped-both-10cb44
+circles_small.json,344,426,0.8075,0.8057,100.34,True,grouped-both-10cb44
+dodecagons.json,614,750,0.8187,0.8187,100.70,True,grouped-both-10cb44
+gon256_r100.json,113,143,0.7902,0.7888,100.27,True,grouped-both-10cb44
+gon256_r250_plus.json,35,44,0.7955,0.7822,100.05,True,grouped-both-10cb44
+long_diagonal.json,26,111,0.2342,0.2340,11.85,True,grouped-both-10cb44
+many_small_40.json,221,250,0.8840,0.8840,100.55,True,grouped-both-10cb44
+many_types_30.json,13,19,0.6842,0.6648,100.06,True,grouped-both-10cb44
+oversized_empty.json,0,0,0,0.0000,0.01,True,grouped-both-10cb44
+stars.json,39,86,0.4535,0.4523,100.09,True,grouped-both-10cb44
+thin_strips.json,80,128,0.6250,0.6222,100.08,True,grouped-both-10cb44

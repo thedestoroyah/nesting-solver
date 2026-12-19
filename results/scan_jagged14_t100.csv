@@ -1,0 +1,15 @@
+file,n,n_max,ratio,utilization,runtime_s,valid,config_id
+blob20_30loai.json,8,12,0.6667,0.6347,100.04,True,grouped-both-10cb44
+blob256_8loai.json,10,19,0.5263,0.5130,100.14,True,grouped-both-10cb44
+blob40_30loai.json,8,13,0.6154,0.6120,93.77,True,grouped-both-10cb44
+blob64_10loai.json,10,16,0.6250,0.6243,100.07,True,grouped-both-10cb44
+moc_cau_120.json,48,90,0.5333,0.5320,100.28,True,grouped-both-10cb44
+nhieu256_000119.json,15,19,0.7895,0.7855,100.24,True,grouped-both-10cb44
+nhieu256_000321.json,11,13,0.8462,0.7932,100.48,True,grouped-both-10cb44
+nhieu256_000403.json,32,39,0.8205,0.8151,100.67,True,grouped-both-10cb44
+nhieu256_000604.json,18,23,0.7826,0.7595,100.56,True,grouped-both-10cb44
+nhieu256_chuL.json,81,111,0.7297,0.7295,100.19,True,grouped-both-10cb44
+quet256_119_rung0.5.json,15,19,0.7895,0.7851,100.44,True,grouped-both-10cb44
+quet256_321_rung0.3.json,11,13,0.8462,0.7935,100.30,True,grouped-both-10cb44
+rang_luoc_252.json,22,45,0.4889,0.4816,100.26,True,grouped-both-10cb44
+tron_lan_30loai.json,10,15,0.6667,0.6425,100.29,True,grouped-both-10cb44

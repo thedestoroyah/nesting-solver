@@ -81,6 +81,8 @@ Chỉ thử một tập góc rời rạc cho mỗi loại mảnh: 0/90/180/270°
 | `placer` | Bottom-Left Fill: cho vùng chứa, các mảnh đã đặt và một mảnh mới, sinh vị trí ứng viên (đỉnh/khung bao của mảnh đã đặt, mép vùng chứa, lưới), loại vị trí va chạm, chọn vị trí trái-dưới nhất hợp lệ (trục x là chiều dài 6000), rồi đẩy sát trái/xuống bằng tìm kiếm nhị phân | collision |
 | `nfp` | (16/12) NFP của hai đa giác bằng đường quỹ đạo; bớt điểm viền dày; lùi về bao lồi khi cặp quá phức tạp | shapely |
 | `placer_nfp` | (16/12) `NfpPlacer`: cùng đầu vào/đầu ra với `placer`, chọn đỉnh trái-dưới nhất của vùng còn trống; kiểm tra lại bằng `collision`; nhận biết đề quá lởm chởm để nhường cho BLF | nfp, placer, collision |
+| `grouped` | (17/12) `Packer` đặt n bộ một lúc theo thứ tự loại, nhớ trạng thái sau từng loại; `search_grouped` leo đồi trên thứ tự loại | placer_nfp hoặc scan |
+| `scan` | (19/12) `ScanPlacer`: bọc kernel C++ quét hàng `native/contact.cpp` (của Dang), dịch bằng g++ ở lần dùng đầu; không dịch được thì trả None để dùng NFP | native |
 | `module_tiling` | Hướng 1: xếp k bộ vào dải bề rộng h, tối thiểu chiều dài dải, rồi nhân bản | placer |
 | `gap_fill` | Hướng 2: nhét thêm **trọn bộ** vào đuôi tấm và các khe; không đặt đủ thì hoàn tác | placer |
 | `verify` | Checker độc lập theo luật đề | shapely |
@@ -216,11 +218,33 @@ Từ CSV của `bench` chạy với nhiều `config`: trích đặc trưng của
 
 **Gom theo loại mảnh (17/12, `nesting/grouped.py`, `SolverConfig.strategy="grouped"`, mặc định):**
 - Đặt n bộ một lúc, hết mọi bản sao của một loại mới sang loại sau; leo đồi trên (thứ tự loại, kiểu hướng) với điểm là diện tích đặt được ở mục tiêu n + 1 bộ. Giả định "xếp toàn tấm không kịp trong Python" ở mục 4 không còn đúng: một lượt ~350 mảnh chỉ mất 2–5 s nhờ NFP nhanh.
-- Chia giờ: 5% xếp khối lấy lời giải an toàn, tới 80% gom theo loại, còn lại xếp khối và lấp chỗ. Đo 80% và 100% cho cùng kết quả trên 44 file chỉnh. Đề lởm chởm, hoặc lượt đầu mất quá 40% thời gian, thì quay về xếp khối.
+- Chia giờ: 5% xếp khối lấy lời giải an toàn, tới 80% gom theo loại, còn lại xếp khối và lấp chỗ. Đo 80% và 100% cho cùng kết quả trên 44 file chỉnh. Đề lởm chởm, hoặc lượt đầu mất quá 40% thời gian, thì quay về xếp khối (từ đời 5, đề lởm chởm vẫn gom theo loại nếu có kernel quét hàng).
 - *100 file (seed 2026), hạn 100 s:* 73,75% → **77,71%**, +3,96 (+3,30…+4,63), 66 / 33 / 1. Hạn 30 s: 72,29% → 75,87%. 100 đề mới: 75,58% → 79,53%, 61 / 39 / 0. `results/grouped_*.csv`.
 - *Đã thử, chưa đưa vào:* giữ mảnh lớn trong hàng ngang cố định (78,68% so với 78,53% trên 44 file, trong mức nhiễu); ưu tiên sửa loại vừa bị thiếu chỗ (không hơn).
 - *Yếu:* đề hàng nghìn mảnh nhỏ (`many_small_40`: 228 → 193 bộ).
+- *Thêm giờ thì được bao nhiêu:* hạn 600 s trên 100 đề mới cho 80,10%, +0,57 (+0,23…+0,97), 10 / 90 / 0 so với 100 s (`results/realistic100_t600.csv`). Gấp 6 lần giờ chỉ thêm ~0,6 điểm, nên giữ hạn 100 s.
 - *Đã đo và không áp dụng:* "hòa mép phải thì lấy chỗ thấp hơn" (khối dài thêm 0,3%, số bộ giảm); bớt điểm tới 2 mm và lấp chỗ bằng BLF trên đề nhiễu (không hơn).
+
+**Đời 5 — kernel quét hàng cho pha gom theo loại (19/12, `nesting/scan.py`, `SolverConfig.grouped_placer="scan"`, mặc định):**
+- *Nguồn:* phân tích solver Phase 12 của Dang (nhánh `dang/phase12-eda-submission`). Tắt dần từng phần solver đó cho thấy lợi thế của nó chỉ đến từ toán tử gom theo loại chạy trên bộ đặt mảnh C++ nhanh: bản chỉ giữ khởi tạo + `grouped` đạt 78,68% trên 100 file, hơn bản đầy đủ (78,30%); các toán tử sửa n+1, LNS, lai ghép không thêm bộ.
+- *Kernel:* tấm chia 600 dải ngang (~2,5 mm); mỗi dải giữ các khoảng x còn trống; mảnh ở mỗi góc được chiếu thành khoảng x theo từng dải, nới khe 1,025 mm; điểm = phần vải bỏ phí phía sau mảnh + 10·(x + 0,45·rộng); có dò hốc phía sau mép. Vị trí luôn hợp lệ (2.510 lần kiểm tra chính xác của Dang, 0 lần loại; checker của mình cũng 100% hợp lệ). Mã C++ định dạng lại cho dễ đọc, bỏ các hàm không dùng, kết quả giống bản gốc từng bit trên 560.813 vị trí.
+- *Ghép vào `Packer`:* đặt cả loạt bản sao của một loại một lần; trạng thái tấm lưu theo vị trí trong thứ tự (mã = vị trí + 1), nên lượt có chung phần đầu chỉ nạp lại như `trail`. Thuật toán tìm thứ tự giữ nguyên.
+- *Tốc độ:* một lượt trung vị 1,49 s (NFP) → ~0,19 s; trong lượt kernel, 93% thời gian đã nằm trong C++, nên chuyển thêm Python sang C++ không đáng.
+- *An toàn:* không có g++, thư mục chỉ đọc, `.so` hỏng, hoặc tấm khác 6000 × 1500 thì lùi về NFP như đời 4. Dịch mất ~3,3 s, nằm trong hạn giờ.
+- *Kết quả, hạn 100 s* (`results/scan_*_t100.csv`):
+
+| Tập | Đời 4 | **Đời 5** | Chênh (95% CI) | Tăng/bằng/giảm |
+|---|---|---|---|---|
+| 100 file (seed 2026) | 77,71% | **78,69%** | +0,98 (+0,51…+1,47) | 24 / 71 / 5 |
+| 100 đề mới | 79,53% | **80,02%** | +0,49 (−0,16…+1,25) | 8 / 87 / 5 |
+| 44 file chỉnh (chạy lại đời 4 cùng máy) | 78,57% | 79,41% | +0,85 (+0,18…+1,51) | 11 / 32 / 1 |
+| 9 rập lấy mẫu dày | 77,26% | 79,62% | +2,36 (+0,57…+4,46) | 4 / 5 / 0 |
+| 14 đề lởm chởm | 64,13% | 67,87% | +3,74 (+1,14…+6,08) | 9 / 3 / 2 |
+| 13 đề tổng hợp | 64,65% | 64,10% | −0,55 (−2,70…+1,94) | 3 / 4 / 6 |
+
+- *So với solver đầy đủ của Dang (cùng đề, một seed):* 44 file chỉnh 79,08% (TB 3 seed) so với 79,41%; 100 file 78,24% so với 78,69%; 100 đề mới 79,60% so với 80,02%.
+- *Yếu:* mảnh dài nằm xiên kém khít trên lưới dải (`long_diagonal` 34 → 26 bộ, `stars` 43 → 39).
+- *Đã thử, không đưa vào* (`results/scan_nfpfallback_*`, `scan_repack_dev44_t100.csv`, `scan_probe_calibration.csv`): xếp lại thứ tự tốt nhất bằng NFP ở cuối (79,32% so với 79,41% trên 44 file); chuyển sang NFP khi kernel 15 s không thêm bộ (13 đề tổng hợp +1,73 nhưng 100 file −0,28; 280 đề bằng nhau); thêm "cú đá" khi leo đồi đứng yên (chênh ±0,1); chọn NFP bằng một lượt thăm dò (lợi ~+0,06, đoán sai ở `dodecagons`).
 
 ### 5.10 Phân công và lịch (đề xuất, nhóm tự chỉnh)
 
