@@ -52,7 +52,7 @@ class Packer:
 
     def __init__(self, problem: Problem, right: dict, bbox: dict, place: Callable, deadline: float,
                  scan: ScanPlacer | None = None) -> None:
-        """scan: nếu có, đặt cả loạt bản sao bằng kernel quét hàng thay cho place (nhanh hơn ~10 lần)."""
+        """scan: nếu có, đặt cả loạt bản sao bằng kernel quét hàng thay cho place (nhanh hơn ~17 lần)."""
         self.place, self.deadline, self.scan = place, deadline, scan
         self.region = Region(0, 0, problem.L, problem.W)
         self.quantity = {p.id: p.quantity for p in problem.pieces}

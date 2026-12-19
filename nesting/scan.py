@@ -1,8 +1,9 @@
 """Bộ đặt mảnh quét hàng: kernel C++ của Dang.
 
 Tấm vải được chia 600 hàng (~2,5 mm); mỗi hàng giữ các khoảng x còn trống, mảnh được nới khe 1,025 mm theo hàng
-nên vị trí luôn hợp lệ (2.510 lần kiểm tra chính xác của Dang không lần nào bị loại). Nhanh hơn NFP khoảng 10 lần,
-đổi lại vị trí là xấp xỉ theo hàng. Kernel gắn cứng tấm 6000 × 1500 mm; đề khác thì create() trả None.
+nên vị trí luôn hợp lệ (2.510 lần kiểm tra chính xác của Dang không lần nào bị loại). Một lượt xếp trọn tấm nhanh
+hơn NFP khoảng 17 lần (trung vị 20 file), đổi lại vị trí là xấp xỉ theo hàng. Kernel gắn cứng tấm 6000 × 1500 mm;
+đề khác thì create() trả None.
 
 File nguồn C++ ở nesting/native/contact.cpp: bản của Dang định dạng lại cho dễ đọc, bỏ các hàm không dùng; vị trí đặt
 giống bản gốc từng bit (đã đối chiếu 560.813 vị trí trên 39 đề). Thư viện được dịch bằng g++ ở lần dùng đầu.

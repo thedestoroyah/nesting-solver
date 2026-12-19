@@ -42,7 +42,7 @@ class SolverConfig:
     delta: float = DEFAULT_DELTA
     quad_segs: int = DEFAULT_QUAD_SEGS
     alternate: bool = True                     # thử thêm khối đôi: khối + khối xoay 180° (xếp đầu đuôi)
-    grouped_placer: str = "scan"               # "scan" (kernel quét hàng C++, nhanh ~10 lần; lùi về nfp nếu thiếu) | "nfp"
+    grouped_placer: str = "scan"               # "scan" (kernel C++ quét hàng, nhanh ~17 lần; thiếu thì dùng nfp) | "nfp"
 
 
 def config_from_dict(d: dict) -> SolverConfig:

@@ -229,7 +229,7 @@ Từ CSV của `bench` chạy với nhiều `config`: trích đặc trưng của
 - *Nguồn:* phân tích solver Phase 12 của Dang (nhánh `dang/phase12-eda-submission`). Tắt dần từng phần solver đó cho thấy lợi thế của nó chỉ đến từ toán tử gom theo loại chạy trên bộ đặt mảnh C++ nhanh: bản chỉ giữ khởi tạo + `grouped` đạt 78,68% trên 100 file, hơn bản đầy đủ (78,30%); các toán tử sửa n+1, LNS, lai ghép không thêm bộ.
 - *Kernel:* tấm chia 600 dải ngang (~2,5 mm); mỗi dải giữ các khoảng x còn trống; mảnh ở mỗi góc được chiếu thành khoảng x theo từng dải, nới khe 1,025 mm; điểm = phần vải bỏ phí phía sau mảnh + 10·(x + 0,45·rộng); có dò hốc phía sau mép. Vị trí luôn hợp lệ (2.510 lần kiểm tra chính xác của Dang, 0 lần loại; checker của mình cũng 100% hợp lệ). Mã C++ định dạng lại cho dễ đọc, bỏ các hàm không dùng, kết quả giống bản gốc từng bit trên 560.813 vị trí.
 - *Ghép vào `Packer`:* đặt cả loạt bản sao của một loại một lần; trạng thái tấm lưu theo vị trí trong thứ tự (mã = vị trí + 1), nên lượt có chung phần đầu chỉ nạp lại như `trail`. Thuật toán tìm thứ tự giữ nguyên.
-- *Tốc độ:* một lượt trung vị 1,49 s (NFP) → ~0,19 s; trong lượt kernel, 93% thời gian đã nằm trong C++, nên chuyển thêm Python sang C++ không đáng.
+- *Tốc độ:* một lượt xếp trọn tấm (n = 80% cận trên, không dùng lại phần đầu), 20 file: trung vị 2,03 s (NFP) → 0,11 s, nhanh hơn 17 lần (4–37 lần). `set_000002`: 26 → 400 lượt trong pha gom. Trong lượt kernel, 93% thời gian đã nằm trong C++, nên chuyển thêm Python sang C++ không đáng.
 - *An toàn:* không có g++, thư mục chỉ đọc, `.so` hỏng, hoặc tấm khác 6000 × 1500 thì lùi về NFP như đời 4. Dịch mất ~3,3 s, nằm trong hạn giờ.
 - *Kết quả, hạn 100 s* (`results/scan_*_t100.csv`):
 
@@ -242,6 +242,7 @@ Từ CSV của `bench` chạy với nhiều `config`: trích đặc trưng của
 | 14 đề lởm chởm | 64,13% | 67,87% | +3,74 (+1,14…+6,08) | 9 / 3 / 2 |
 | 13 đề tổng hợp | 64,65% | 64,10% | −0,55 (−2,70…+1,94) | 3 / 4 / 6 |
 
+- *300 đề ngẫu nhiên, hạn 6 s* (`diff_fuzz.py`): không sập, không lời giải sai, lâu nhất 10,3 s; so với đời 4: 206 tăng / 70 bằng / 24 giảm.
 - *So với solver đầy đủ của Dang (cùng đề, một seed):* 44 file chỉnh 79,08% (TB 3 seed) so với 79,41%; 100 file 78,24% so với 78,69%; 100 đề mới 79,60% so với 80,02%.
 - *Yếu:* mảnh dài nằm xiên kém khít trên lưới dải (`long_diagonal` 34 → 26 bộ, `stars` 43 → 39).
 - *Đã thử, không đưa vào* (`results/scan_nfpfallback_*`, `scan_repack_dev44_t100.csv`, `scan_probe_calibration.csv`): xếp lại thứ tự tốt nhất bằng NFP ở cuối (79,32% so với 79,41% trên 44 file); chuyển sang NFP khi kernel 15 s không thêm bộ (13 đề tổng hợp +1,73 nhưng 100 file −0,28; 280 đề bằng nhau); thêm "cú đá" khi leo đồi đứng yên (chênh ±0,1); chọn NFP bằng một lượt thăm dò (lợi ~+0,06, đoán sai ở `dodecagons`).
