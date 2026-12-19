@@ -264,6 +264,9 @@ Từ CSV của `bench` chạy với nhiều `config`: trích đặc trưng của
 - Trong 34 đề chuyển sang NFP: 8 tăng, 26 bằng, 0 giảm. Tăng: `long_diagonal` 26 → 34, `circles_small` 344 → 365, `stars` 39 → 43, `C_shapes` 83 → 86, `thin_strips` 80 → 82, `gon256_r100` 113 → 114, `moc_cau_120` 48 → 49, `set_000880` 25 → 26. 13 đề tổng hợp giờ không đề nào kém đời 4 (3 / 10 / 0).
 - Bốn đề đổi 1 bộ mà không chuyển sang NFP (`T055`, `set_000439`, `set_000447` giảm, `blob40_30loai` tăng) là dao động giữa các lần chạy: chạy lại mỗi đề 4 lần, mã cũ cũng dao động 1 bộ ở cả bốn đề (`results/spare_repeat_old_t100.csv`, `spare_repeat_new_t100.csv`).
 - *Không giúp:* 10 đề đối kháng của bộ 100 đề mới. 9 đề chuyển sang NFP, không đề nào thêm bộ.
+- *Đo lại toàn bộ* (`results/final_*.csv`): 278/280 đề cho đúng số bộ cũ. Hạn 30 s: 100 file train 78,15%, 100 đề mới 79,60%.
+- *300 đề ngẫu nhiên, hạn 6 s:* so với đời 5 là 28 / 237 / 35, vì bước NFP lấy giờ của bước lấp chỗ. Đo lại 63 đề bị lệch ở hạn 100 s: 17 / 40 / 6, nên giữ nguyên.
+- *Sửa lỗi hết RAM (có từ đời 5):* `ScanPlacer.fill` cấp bộ đệm theo số bản sao, mà mảnh cỡ 0,2 mm trở xuống có cận trên hàng trăm triệu bộ. Chặn `_MAX_COPIES` = 100.000 mỗi lần gọi; đề lớn nhất trong các tập đo cần 7.500.
 
 ### 5.10 Phân công và lịch (đề xuất, nhóm tự chỉnh)
 
