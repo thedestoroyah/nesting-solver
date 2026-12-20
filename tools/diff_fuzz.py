@@ -3,11 +3,13 @@
 Dùng: python tools/diff_fuzz.py chạy SỐ_ĐỀ RA.json [HẠN_GIÂY=6] [SEED,SEED,...]
       python tools/diff_fuzz.py so CŨ.json MỚI.json
 Đo bản khác thì đặt PYTHONPATH tới thư mục chứa gói nesting của bản đó.
+Mặc định đo phiên bản 6; đặt NESTING_ENGINE=v7 để đo phiên bản 7 (nên cho hạn từ 20 giây trở lên).
 """
 
 import json
 import math
 import multiprocessing as mp
+import os
 import sys
 import time
 import warnings
@@ -70,7 +72,10 @@ def problem(seed):
 def run(job):
     seed, limit = job
     warnings.simplefilter("ignore")
-    from nesting.solver import solve
+    if os.environ.get("NESTING_ENGINE") == "v7":
+        from nesting.v7 import solve_v7 as solve
+    else:
+        from nesting.solver import solve
     from nesting.verify import verify
 
     p = problem(seed)

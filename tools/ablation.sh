@@ -19,7 +19,7 @@ run() {   # run TÊN CẤU_HÌNH SEED [BIẾN=1]
   local csv="$out/$1_seed$3.csv"
   [ -s "$csv" ] && return
   echo "== $1 seed $3 $(date +%T)"
-  env ABL_SEED="$3" ${4:+"$4"} "$python" -W ignore -m nesting bench "$data" --workers "$workers" --time-limit "$limit" \
+  env ABL_SEED="$3" ${4:+"$4"} "$python" -W ignore -m nesting bench "$data" --engine v6 --workers "$workers" --time-limit "$limit" \
     --config "$code/$2.json" --out "$csv" < /dev/null | tail -1
 }
 for seed in 1 2 3; do

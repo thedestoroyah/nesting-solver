@@ -48,8 +48,13 @@ def load_problem(path) -> Problem:
 
 def load_placements(path) -> list[Placement]:
     """Đọc file JSON lời giải ({"placements": [...]})."""
+    return loads_placements(Path(path).read_text())
+
+
+def loads_placements(text: str | bytes) -> list[Placement]:
+    """Đọc lời giải từ chuỗi JSON."""
     out = []
-    for p in json.loads(Path(path).read_text())["placements"]:
+    for p in json.loads(text)["placements"]:
         verts = tuple((float(x), float(y)) for x, y in p["vertices"]) if "vertices" in p else None
         center = (float(p["center"][0]), float(p["center"][1])) if "center" in p else None
         out.append(Placement(p["set_id"], p["piece_id"], verts, center))
@@ -57,7 +62,12 @@ def load_placements(path) -> list[Placement]:
 
 
 def dump_placements(placements, path) -> None:
-    """Ghi lời giải ra JSON; số thực ghi dạng repr nên giữ đủ độ chính xác double."""
+    """Ghi lời giải ra file JSON."""
+    Path(path).write_text(dumps_placements(placements))
+
+
+def dumps_placements(placements) -> str:
+    """Đổi lời giải sang chuỗi JSON; số thực ghi dạng repr nên giữ đủ độ chính xác double."""
     items = []
     for p in placements:
         item = {"set_id": p.set_id, "piece_id": p.piece_id}
@@ -66,4 +76,4 @@ def dump_placements(placements, path) -> None:
         else:
             item["center"] = list(p.center)
         items.append(item)
-    Path(path).write_text(json.dumps({"placements": items}))
+    return json.dumps({"placements": items})

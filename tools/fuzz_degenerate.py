@@ -1,9 +1,10 @@
 """Đầu vào suy biến (mảnh tí hon, viền tự cắt, đỉnh trùng nhau...): solver có sập không, lời giải có hợp lệ không.
 
-Dùng: python tools/fuzz_degenerate.py. Nên đặt `ulimit -v 5000000` trước: lỗi cấp bộ nhớ ở đây từng làm hết RAM.
+Dùng: python tools/fuzz_degenerate.py, hoặc thêm NESTING_ENGINE=v7 để thử phiên bản 7. Nên đặt `ulimit -v 5000000` trước: lỗi cấp bộ nhớ ở đây từng làm hết RAM.
 """
 
 import math
+import os
 import time
 import warnings
 
@@ -12,7 +13,10 @@ import numpy as np
 import nesting
 from nesting.model import PieceType, Problem
 from nesting.solver import solve
+from nesting.v7 import solve_v7
 from nesting.verify import verify
+
+V7 = os.environ.get("NESTING_ENGINE") == "v7"
 
 warnings.simplefilter("ignore")
 R = ((0.0, 0.0), (60.0, 0.0), (60.0, 80.0), (0.0, 80.0))
@@ -53,7 +57,7 @@ for name, piece in C.items():
         p = Problem(6000, 1500, pieces)
         t = time.time()
         try:
-            out = solve(p, time_limit=1.5)
+            out = solve_v7(p, time_limit=8) if V7 else solve(p, time_limit=1.5)
             r = verify(p, out)
             res = f"n={r.n} {'hợp lệ' if r.valid else 'SAI'}"
         except Exception as e:
