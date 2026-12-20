@@ -78,6 +78,7 @@ class Search:
         self.order_rng=np.random.default_rng([seed,11])
         self.prefix_cache=OrderedDict()
         self.tails={}
+        self.queue_compaction=True
         self.edge={}
         self.split_rng=np.random.default_rng([seed,15])
         self.tail_rng=np.random.default_rng([seed,16])
@@ -251,7 +252,7 @@ class Search:
         stats['seconds']+=monotonic()-t
         m=describe(p,layout,np.zeros(len(p.q)),'contact')
         m.order=order
-        if not initial and loss>0 and loss<=p.unit and monotonic()<until:
+        if self.queue_compaction and not initial and loss>0 and loss<=p.unit and monotonic()<until:
             self.queue_tail(m,target,until)
         return m
 

@@ -7,19 +7,19 @@ import argparse,json,sys,resource,signal
 from pathlib import Path
 import shapely as sh
 from rigid import Pieces
-from islands import IslandSearch
+from islands import IslandSearch, PROFILES
 from finish5 import finish
 
 def timeout(*args):raise TimeoutError
 
-def solve(data,budget=116,seed=2026,omit=(),begin=None):
+def solve(data,budget=116,seed=2026,omit=(),begin=None,profile='15'):
     start=begin if begin is not None else time.monotonic()
-    end=start+min(116,budget)
+    end=start+min(PROFILES[profile][-1][1],budget)
     p=Pieces(data);p.tighten()
     s=IslandSearch(p,start,end,seed,set(omit))
     stats=s.stats
     try:
-        s.run()
+        s.run(profile)
     except (TimeoutError,MemoryError,sh.GEOSException,ArithmeticError) as e:
         stats['interrupted']=repr(e)
     finally:s.contact.close()
@@ -36,6 +36,8 @@ def solve(data,budget=116,seed=2026,omit=(),begin=None):
 
 if __name__=='__main__':
     ap=argparse.ArgumentParser()
+    ap.add_argument('--profile',type=str.upper,choices=tuple(PROFILES),default='15',
+                    help='Phase 15 with compaction (default), or Phase 14 timing on the Phase 15 engine')
     ap.add_argument('input',nargs='?',default='-');ap.add_argument('output',nargs='?',default='-')
     ap.add_argument('--seed',type=int,default=2026);ap.add_argument('--seconds',type=float,default=116)
     ap.add_argument('--stats');ap.add_argument('--omit',default='')
@@ -44,7 +46,7 @@ if __name__=='__main__':
         signal.signal(signal.SIGALRM,timeout)
         signal.setitimer(signal.ITIMER_REAL,max(.01,START+118-time.monotonic()))
     raw,stats=solve(json.loads(sys.stdin.buffer.read() if args.input=='-' else Path(args.input).read_bytes()),
-                    args.seconds,args.seed,args.omit.split(','),START)
+                    args.seconds,args.seed,args.omit.split(','),START,args.profile)
     if hasattr(signal,'setitimer'):signal.setitimer(signal.ITIMER_REAL,0)
     if args.output=='-':sys.stdout.buffer.write(raw);sys.stdout.buffer.flush()
     else:Path(args.output).write_bytes(raw)

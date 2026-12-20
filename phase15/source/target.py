@@ -132,7 +132,7 @@ class Target:
             self.costs.setdefault(hash(tuple(poses)),{})[i]=candidates[0][0]
         return candidates
 
-    def region(self,m,missing,until):
+    def region(self,m,missing,until,expand=False):
         tick=monotonic()
         poses=m.poses
         p=self.p
@@ -144,6 +144,37 @@ class Target:
                 probes.append((missing[i]*self.hard[i]*(1+options[0][0]),int(i),options))
         if not probes:return list(poses)
         _,i,options=max(probes,key=lambda t:t[0])
+        if expand:
+            # A nearly complete island can need a different packing frontier
+            # even when a single requested copy already fits.
+            level=1+self.region_level%10
+            cost,q,hit=options[(level-1)%min(5,len(options))]
+            xy=np.asarray([v[1:3] for v in poses])
+            geom=[p.geom(v) for v in poses]
+            radii=p.r[[v[0] for v in poses]]
+            gap=sh.distance(geom,p.geom(q))-radii-p.r[i]
+            indices=set(hit)
+            blocked={key(poses[j]) for j in hit}
+            for grid in m.grids:
+                cells={key(grid.pose(j)) for j in grid.active}
+                if cells & blocked:
+                    indices.update(j for j,v in enumerate(poses) if key(v) in cells)
+            anchor=indices or {int(gap.argmin())}
+            center=xy[list(anchor),0].mean()
+            patch=sh.GeometryCollection([geom[j] for j in anchor])
+            dist=sh.distance(geom,patch)-radii
+            indices.update(np.flatnonzero(dist<=1.5))
+            radius=p.reach[i]*(.45+.35*level)
+            if level%3:
+                cut=np.clip(min(center,q[1])-radius,*np.quantile(xy[:,0],[.08,.98-.075*level]))
+                indices.update(np.flatnonzero((xy[:,0]>=cut)&(dist<=radius+H+abs(center-cut))))
+            else:
+                indices.update(np.flatnonzero(dist<=radius))
+            if len(indices)==len(poses):indices.discard(int(gap.argmax()))
+            self.stats['regions'].append(dict(type=i,blocked=list(hit),pose=q,cost=cost,
+                                              removed=len(indices),scale=level,frontier=True))
+            self.stats['lns_s']+=monotonic()-tick
+            return [v for j,v in enumerate(poses) if j not in indices]
         # Reserve the probed pose. Never tear down a row to use a free contact.
         strength=self.region_level%8
         cost,q,hit=options[0 if not options[0][2] else strength%min(len(options),5)]
