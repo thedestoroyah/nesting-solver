@@ -23,16 +23,18 @@ _EMPTY = b'{"placements": []}'
 _FEW_TYPES = 5          # đề train có 6–16 loại mảnh
 _MANY_PIECES = 2000     # đề train có tối đa 1.428 mảnh ở cận trên
 _FEW_SHARE = 0.45       # đề ít loại: phần giờ của Phase 15, còn lại cho phiên bản 6
-_MANY_SHARE = 0.2       # đề rất nhiều mảnh: Phase 15 gần như chỉ thêm bộ ở 14 giây khởi tạo
 _MIN_V6 = 5.0           # còn ít hơn chừng này giây thì không chạy thêm phiên bản 6
 _MAX_RECHECK = 3_000_000  # byte; nghiệm lớn hơn chỉ dựa vào bộ kiểm tra nội bộ để kịp giờ
 
 
 def engine_share(problem: Problem) -> float:
-    """Phần hạn giờ dành cho Phase 15; dưới 1 khi đề khác hẳn tập train (không file nào trong 1000 file train)."""
-    if _pieces_at_bound(problem) > _MANY_PIECES:
-        return _MANY_SHARE
-    return _FEW_SHARE if len(problem.pieces) <= _FEW_TYPES else 1.0
+    """Phần hạn giờ dành cho Phase 15; dưới 1 khi đề khác hẳn tập train (không file nào trong 1000 file train).
+
+    Vừa nhiều loại vừa rất nhiều mảnh thì giao hẳn cho phiên bản 6: lượt gom đầu tiên của nó cần gần hết thời gian.
+    """
+    if len(problem.pieces) <= _FEW_TYPES:
+        return _FEW_SHARE
+    return 0.0 if _pieces_at_bound(problem) > _MANY_PIECES else 1.0
 
 
 def _pieces_at_bound(problem: Problem) -> int:
@@ -99,21 +101,24 @@ def solve_raw(problem: Problem, time_limit: float = TIME_LIMIT, start: float | N
         folder = Path(tmp)
         share = engine_share(problem) * time_limit
 
-        def engine() -> None:
+        def engine(limit: float) -> None:
             from nesting.phase15 import search   # nạp trong con: thiếu scipy thì vẫn còn phiên bản 6
-            search(_to_dict(problem), start, share, lambda n, raw, final: _save(folder, n, 1 + final, raw))
+            search(_to_dict(problem), start, limit, lambda n, raw, final: _save(folder, n, 1 + final, raw))
 
         def version6() -> None:
-            # Bước kiểm tra cuối của phiên bản 6 chạy sau hạn, lâu tới ~9 s khi có hơn chục nghìn mảnh.
-            spare = 1.0 + min(11.0, _pieces_at_bound(problem) / 1000)
+            # Bước kiểm tra cuối của phiên bản 6 chạy sau hạn, lâu tới ~14 s khi có hơn chục nghìn mảnh 256 đỉnh.
+            spare = 1.0 + min(16.0, _pieces_at_bound(problem) / 800)
             found = solve(problem, time_limit=end - time.monotonic() - spare, floor=_best_n(folder))
             if found:
                 _save(folder, len({p.set_id for p in found}), 0, dumps_placements(found).encode())
 
-        _isolated(engine, start + share + HARD_MARGIN)
+        if share:
+            _isolated(lambda: engine(share), start + share + HARD_MARGIN)
         # Đề lạ, hoặc Phase 15 dừng sớm / sập: phiên bản 6 dùng phần giờ còn lại để tìm thêm.
         if _best_n(folder) < bound and end - time.monotonic() > _MIN_V6:
             _isolated(version6, hard)
+        if not _best_n(folder) and end - time.monotonic() > _MIN_V6:
+            _isolated(lambda: engine(time_limit), hard)   # phiên bản 6 sập sớm ở đề giao hẳn cho nó
         for path in sorted(folder.glob("*.json"), reverse=True):
             raw = path.read_bytes()
             late = len(raw) > _MAX_RECHECK or time.monotonic() > hard - 0.5

@@ -20,6 +20,8 @@ KIT = Problem(6000, 1500, (PieceType("L", 2, ((0.0, 0.0), (400.0, 0.0), (400.0, 
                            rect("D", 310, 260, qty=2), PieceType("O", 1, None, 45.0)))
 LONG = Problem(6000, 1500, (rect("LONG", 6100, 10), rect("R", 100, 100, qty=2)))
 
+TINY = Problem(6000, 1500, tuple(rect(f"P{i}", 40 + i, 25) for i in range(8)))
+
 
 def one_set(problem) -> bytes:
     """Một bộ xếp thẳng hàng, dùng làm nghiệm giả đã lưu."""
@@ -97,8 +99,13 @@ def test_piece_that_cannot_fit_gives_empty_solution():
 
 
 def test_unusual_problems_leave_time_for_version6():
-    many = Problem(6000, 1500, tuple(rect(f"P{i}", 20, 10) for i in range(8)))
-    assert 0 < v7.engine_share(many) < v7.engine_share(LONG) < 1
+    assert 0 < v7.engine_share(LONG) < 1
+    assert v7.engine_share(TINY) == 0
+
+
+def test_engine_takes_over_when_version6_crashes(monkeypatch):
+    monkeypatch.setattr(v7, "solve", lambda *a, **kw: os.kill(os.getpid(), signal.SIGKILL))
+    assert sets_in(TINY, v7.solve_raw(TINY, time_limit=16)) > 0
 
 
 def test_every_train_problem_runs_the_full_engine(train_dir):
