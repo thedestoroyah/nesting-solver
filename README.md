@@ -28,7 +28,7 @@ python3 -m venv .venv
 .venv/bin/pip install -e '.[dev]'
 ```
 
-Cần Linux và nên có `g++` (C++17): lần chạy đầu, solver tự dịch phần C++ trong khoảng 3 giây, tính vào hạn giờ. Muốn tránh thì chạy thử một đề bất kỳ trước. Không có `g++` hoặc scipy thì solver tự lùi về phiên bản 6, kết quả kém hơn.
+Nên chạy trên Linux có `g++` (C++17): lần chạy đầu, solver tự dịch phần C++ trong khoảng 3 giây, tính vào hạn giờ. Muốn tránh thì chạy thử một đề bất kỳ trước. Thiếu `g++`, thiếu scipy hoặc chạy trên Windows thì solver tự lùi về phiên bản 6, kết quả kém hơn.
 
 ## Sử dụng
 
@@ -76,7 +76,7 @@ Thiết kế chi tiết của phiên bản 6: [`docs/superpowers/specs/`](docs/s
 |---|---|
 | `nesting/` | Mã nguồn solver, checker và dòng lệnh; `v7.py` điều phối phiên bản 7, `solver.py` là phiên bản 6 |
 | `nesting/phase15/` | Bộ tìm kiếm của phiên bản 7: gom theo loại, nén toàn cục, sửa bố cục |
-| `tests/` | 155 kiểm thử: `.venv/bin/pytest -q` (khoảng 5 phút) |
+| `tests/` | 156 kiểm thử: `.venv/bin/pytest -q` (khoảng 5 phút) |
 | `tools/` | Công cụ đo, so sánh và thử độ bền, xem [`tools/README.md`](tools/README.md) |
 | `results/` | Số liệu đo của các phiên bản |
 | `docs/` | Tài liệu thiết kế và kế hoạch |

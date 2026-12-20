@@ -97,6 +97,8 @@ def solve_raw(problem: Problem, time_limit: float = TIME_LIMIT, start: float | N
     end, hard, bound = start + time_limit, start + time_limit + HARD_MARGIN, upper_bound(problem)
     if not bound:
         return _EMPTY
+    if not hasattr(os, "fork"):   # Windows: không tách được tiến trình con, kernel C++ cũng cần Linux
+        return dumps_placements(solve(problem, time_limit=min(time_limit, 100.0))).encode()
     with tempfile.TemporaryDirectory(prefix="nesting-v7-") as tmp:
         folder = Path(tmp)
         share = engine_share(problem) * time_limit

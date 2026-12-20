@@ -110,3 +110,8 @@ def test_engine_takes_over_when_version6_crashes(monkeypatch):
 
 def test_every_train_problem_runs_the_full_engine(train_dir):
     assert all(v7.engine_share(load_problem(f)) == 1.0 for f in sorted(train_dir.glob("*.json"))[::20])
+
+
+def test_platform_without_fork_uses_version6(monkeypatch):
+    monkeypatch.delattr(os, "fork")
+    assert sets_in(KIT, v7.solve_raw(KIT, time_limit=4)) > 0
