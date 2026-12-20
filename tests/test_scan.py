@@ -167,5 +167,5 @@ def test_builds_in_temp_dir_when_package_dir_is_read_only(monkeypatch, tmp_path)
         native.chmod(0o755)
     if scan is None:
         pytest.skip("không dịch được kernel C++ (thiếu g++?)")
-    assert (tmp_path / "tmp" / "nesting-native" / "contact.so").exists()
-    assert not (native / "contact.so").exists()
+    assert list((tmp_path / "tmp" / "nesting-native").glob("contact-*.so"))
+    assert not list(native.glob("*.so"))

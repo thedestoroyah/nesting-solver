@@ -5,6 +5,7 @@ Chạy từ gốc repo, sau khi cài bằng `pip install -e '.[dev]'`. Dữ li�
 | Công cụ | Việc |
 |---|---|
 | `compare.py` | So các CSV của `nesting bench` theo từng đề, có khoảng tin cậy 95% |
+| `bench_cli.py` | Đo như máy chấm: gọi lệnh `solve` từng đề, tính giờ từ lúc gọi tới lúc thoát |
 | `indep_check.py` | Checker thứ hai, không dùng chung mã với `nesting/verify.py` |
 | `diff_fuzz.py` | 300 đề ngẫu nhiên: so hai bản solver |
 | `fuzz_degenerate.py` | Đầu vào suy biến: mảnh tí hon, viền tự cắt, đỉnh trùng nhau |
@@ -33,7 +34,8 @@ python tools/make_jagged.py data/jagged14 data/dense data/jagged14
 ## Đo và so
 
 ```bash
-python -W ignore -m nesting bench data/sample100 --workers 8 --time-limit 100 --out moi.csv
+python tools/bench_cli.py data/sample100 moi.csv                      # phiên bản 7, 116 giây
+python -W ignore -m nesting bench data/sample100 --workers 8 --engine v6 --out moi.csv
 python tools/compare.py results/final_s100_t100.csv moi.csv
 tools/ablation.sh data/sample100 ket_qua_ablation
 ```

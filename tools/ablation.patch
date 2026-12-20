@@ -38,10 +38,10 @@
  from functools import partial
 @@ -191,7 +192,7 @@
                              start + _GROUP_SHARE * time_limit)
-             tried_all = search_grouped(group(scan=scan), len(search.best), search.n_max, search.offer)
+             tried_all = search_grouped(group(scan=scan), max(len(search.best), floor), search.n_max, search.offer)
              # Đề ít loại: kernel thử hết thứ tự sau vài giây. NFP chậm hơn nhưng đặt chính xác hơn, nên dùng giờ thừa.
 -            if tried_all and scan and nfp_usable:
 +            if tried_all and scan and nfp_usable and not os.environ.get("ABL_NO_SPARE"):
-                 search_grouped(group(), len(search.best), search.n_max, search.offer)
+                 search_grouped(group(), max(len(search.best), floor), search.n_max, search.offer)
          left = deadline - time.monotonic()
          layouts = _tile_layouts(problem, orient_sets, config, places, search, deadline - (1 - _TILE_FRAC) * left)

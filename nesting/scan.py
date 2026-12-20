@@ -12,6 +12,7 @@ import ctypes
 import os
 import subprocess
 import tempfile
+import zlib
 from pathlib import Path
 
 import numpy as np
@@ -28,15 +29,26 @@ _MAX_COPIES = 100_000         # trần mỗi lần gọi, vì bộ đệm cấp 
 _lib = None                  # None: chưa thử; False: không dựng được
 
 
-def _build() -> Path | None:
+def _cpu_tag() -> str:
+    """Mã ngắn của loại CPU: thư viện dịch bằng -march=native có thể làm sập chương trình ở máy khác."""
+    try:
+        flags = next((x for x in Path("/proc/cpuinfo").read_text().splitlines() if x.startswith("flags")), "")
+    except OSError:
+        flags = ""
+    return f"{zlib.crc32(flags.encode()):08x}"
+
+
+def build_kernel(native: Path, cache: str) -> Path | None:
     """Dịch contact.cpp thành thư viện dùng chung nếu chưa có hoặc cũ hơn mã nguồn; None nếu không dịch được.
 
-    Thử thư mục của package trước, rồi thư mục tạm của hệ thống (khi package nằm ở chỗ chỉ đọc).
+    Args:
+        native: thư mục mã C++; cũng là nơi thử ghi thư viện trước.
+        cache: tên thư mục con trong thư mục tạm của hệ thống, dùng khi native chỉ đọc.
     """
-    src = _NATIVE / "contact.cpp"
-    newest = max(p.stat().st_mtime for p in _NATIVE.glob("*.[ch]*"))
-    for where in (_NATIVE, Path(tempfile.gettempdir()) / "nesting-native"):
-        out = where / "contact.so"
+    src = native / "contact.cpp"
+    newest = max(p.stat().st_mtime for p in native.glob("*.[ch]*"))
+    for where in (native, Path(tempfile.gettempdir()) / cache):
+        out = where / f"contact-{_cpu_tag()}.so"
         if out.exists() and out.stat().st_mtime >= newest:
             return out
         tmp = None
@@ -59,7 +71,7 @@ def _library():
     """Nạp kernel một lần cho mỗi tiến trình; trả None nếu không dựng được."""
     global _lib
     if _lib is None:
-        path = _build()
+        path = build_kernel(_NATIVE, "nesting-native")
         try:
             _lib = False if path is None else ctypes.CDLL(str(path))
         except OSError:   # file .so hỏng hoặc khác kiến trúc: lùi về NFP

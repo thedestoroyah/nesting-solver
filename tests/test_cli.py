@@ -43,7 +43,15 @@ def test_cli_solve_writes_empty_output_when_solver_crashes(tmp_path, example_jso
 
     def boom(*a, **kw):
         raise RuntimeError("giả lập lỗi hình học")
-    monkeypatch.setattr(cli, "solve", boom)
+    monkeypatch.setattr(cli, "solve_raw", boom)
     out = tmp_path / "o.json"
     assert cli.main(["solve", str(example_json), "-o", str(out)]) == 1
     assert json.loads(out.read_text()) == {"placements": []}
+
+
+def test_cli_v6_options_still_work(tmp_path, example_json):
+    out = tmp_path / "o.json"
+    assert run(["solve", example_json, "-o", out, "--engine", "v6", "--time-limit", "3"]).returncode == 0
+    assert run(["verify", example_json, out]).returncode == 0
+    (tmp_path / "c.json").write_text('{"grouped_placer": "nfp"}')
+    assert run(["solve", example_json, "-o", out, "--engine", "v7", "--config", tmp_path / "c.json"]).returncode == 2

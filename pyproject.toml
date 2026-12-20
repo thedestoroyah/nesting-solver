@@ -1,9 +1,9 @@
 [project]
 name = "nesting-solver"
-version = "0.1.0"
+version = "7.0.0"
 description = "Xếp sơ đồ cắt vải (nesting) cho IT Hackathon 2026"
 requires-python = ">=3.11"
-dependencies = ["shapely>=2.0", "numpy"]
+dependencies = ["shapely>=2.0", "numpy", "scipy"]
 
 [project.optional-dependencies]
 dev = ["pytest"]
@@ -13,7 +13,11 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
-packages = ["nesting"]
+packages = ["nesting", "nesting.phase15"]
+
+[tool.setuptools.package-data]
+nesting = ["native/*.cpp", "native/*.h"]
+"nesting.phase15" = ["native/*.cpp", "native/*.h"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -142,13 +142,15 @@ def _finalize(problem: Problem, sets: list[list[Placed]]) -> list[Placement]:
     return []
 
 
-def solve(problem: Problem, config: SolverConfig = SolverConfig(), time_limit: float = 100.0) -> list[Placement]:
+def solve(problem: Problem, config: SolverConfig = SolverConfig(), time_limit: float = 100.0,
+          floor: int = 0) -> list[Placement]:
     """Tìm cách xếp nhiều bộ trọn vẹn nhất lên tấm vải.
 
     Args:
         problem: đề bài.
         config: cấu hình solver.
         time_limit: hạn thời gian (giây) cho phần tìm kiếm; bước kiểm tra cuối chạy thêm sau đó.
+        floor: số bộ nơi khác đã xếp được; pha gom theo loại nhắm thẳng floor + 1.
 
     Returns:
         Danh sách Placement đã qua verify (valid), set_id liên tục từ 1; rỗng nếu không xếp được bộ nào.
@@ -189,10 +191,10 @@ def solve(problem: Problem, config: SolverConfig = SolverConfig(), time_limit: f
             _tile_layouts(problem, orient_sets, config, places, search, start + _SAFE_SHARE * time_limit)
             group = partial(Packer, problem, orient_sets[0], orient_sets[-1], nfp_place,
                             start + _GROUP_SHARE * time_limit)
-            tried_all = search_grouped(group(scan=scan), len(search.best), search.n_max, search.offer)
+            tried_all = search_grouped(group(scan=scan), max(len(search.best), floor), search.n_max, search.offer)
             # Đề ít loại: kernel thử hết thứ tự sau vài giây. NFP chậm hơn nhưng đặt chính xác hơn, nên dùng giờ thừa.
             if tried_all and scan and nfp_usable:
-                search_grouped(group(), len(search.best), search.n_max, search.offer)
+                search_grouped(group(), max(len(search.best), floor), search.n_max, search.offer)
         left = deadline - time.monotonic()
         layouts = _tile_layouts(problem, orient_sets, config, places, search, deadline - (1 - _TILE_FRAC) * left)
         _fill_layouts(problem, layouts, search, place_by[config.fill_placer])
