@@ -1,0 +1,47 @@
+--- a/nesting/grouped.py
++++ b/nesting/grouped.py
+@@ -3,6 +3,7 @@
+ Các mảnh giống nhau cài vào nhau khít hơn các mảnh khác loại, nên loại lớn xếp thành mảng lớn còn mảnh nhỏ chui vào kẽ.
+ """
+ import math
++import os
+ import random
+ import time
+ from typing import Callable
+@@ -154,7 +155,7 @@
+ 
+ 
+ def search_grouped(packer: Packer, n_best: int, n_max: int, offer: Callable[[list[list[Placed]]], None],
+-                   seed: int = 0) -> bool:
++                   seed: int = int(os.environ.get("ABL_SEED", "0"))) -> bool:
+     """Tìm cách xếp được nhiều hơn n_best bộ, báo từng lời giải tốt hơn qua offer; chạy tới hạn của packer.
+ 
+     Leo đồi trên thứ tự loại: nhắm n + 1 bộ, giữ thay đổi nào không làm giảm diện tích đặt được, đủ bộ thì tăng n.
+@@ -172,6 +173,8 @@
+     while n_best < n_max:
+         if queue:
+             genome = queue.pop(0)
++        elif os.environ.get("ABL_NO_SEARCH"):
++            return True
+         else:
+             genome = next((g for _ in range(_MAX_REPEATS) if (g := packer.mutate(current, rnd)) not in seen), None)
+             if genome is None:
+--- a/nesting/solver.py
++++ b/nesting/solver.py
+@@ -3,6 +3,7 @@
+ import hashlib
+ import itertools
+ import json
++import os
+ import time
+ from dataclasses import dataclass
+ from functools import partial
+@@ -191,7 +192,7 @@
+                             start + _GROUP_SHARE * time_limit)
+             tried_all = search_grouped(group(scan=scan), len(search.best), search.n_max, search.offer)
+             # Đề ít loại: kernel thử hết thứ tự sau vài giây. NFP chậm hơn nhưng đặt chính xác hơn, nên dùng giờ thừa.
+-            if tried_all and scan and nfp_usable:
++            if tried_all and scan and nfp_usable and not os.environ.get("ABL_NO_SPARE"):
+                 search_grouped(group(), len(search.best), search.n_max, search.offer)
+         left = deadline - time.monotonic()
+         layouts = _tile_layouts(problem, orient_sets, config, places, search, deadline - (1 - _TILE_FRAC) * left)
