@@ -1,0 +1,1 @@
+20 files: NFP full pass median 2.04 s, kernel 0.112 s, ratio median 17.5x (min 4.2x, max 36.1x)

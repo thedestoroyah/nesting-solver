@@ -1,0 +1,8 @@
+30_loại_nhỏ        cận trên     553     368 bộ   11040 mảnh  tìm xong  100.0 s  tổng  102.1 s  vượt  +2.1 s
+8_loại_vừa         cận trên     320     241 bộ    3856 mảnh  tìm xong  100.0 s  tổng  101.2 s  vượt  +1.2 s
+cn_20x10           cận trên   45000   22996 bộ   22996 mảnh  tìm xong  100.0 s  tổng  102.0 s  vượt  +2.0 s
+đa_giác_256_r15    cận trên   12678   10206 bộ   10206 mảnh  tìm xong  100.4 s  tổng  109.1 s  vượt  +9.1 s
+đa_giác_256_r40    cận trên    1782    1440 bộ    1440 mảnh  tìm xong  100.2 s  tổng  101.3 s  vượt  +1.3 s
+tròn_r10           cận trên   28647   20164 bộ   20164 mảnh  tìm xong  100.0 s  tổng  101.4 s  vượt  +1.4 s
+tròn_r20           cận trên    7161    5979 bộ    5979 mảnh  tìm xong   98.3 s  tổng   98.8 s  vượt  -1.2 s
+tròn_r3            cận trên  318309   23468 bộ   23468 mảnh  tìm xong  100.0 s  tổng  101.6 s  vượt  +1.6 s
