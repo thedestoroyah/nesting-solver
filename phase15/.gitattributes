@@ -1,0 +1,3 @@
+source/** -text
+submission/*.json -text
+results.csv -text
