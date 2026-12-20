@@ -65,7 +65,7 @@ Hạn tìm kiếm tính từ lúc chương trình khởi động. Quá hạn 2 g
 1. **Khởi tạo (tối đa 14 giây):** xếp sát mép, xếp lưới và gom theo loại mảnh để có ba nhóm bố cục ban đầu.
 2. **Gom theo loại mảnh:** nhắm n + 1 bộ, đặt nhiều bản sao của một loại rồi mới sang loại khác, đổi thứ tự, góc và cách chia số bản sao. Mỗi lượt dùng bộ đặt mảnh C++ chia tấm vải thành 600 dải ngang.
 3. **Nén toàn cục:** lượt nào chỉ thiếu ít mảnh thì cho xếp tràn quá 6000 mm, rồi kéo cả bố cục về đúng khổ bằng L-BFGS-B trên vị trí và góc của mọi mảnh. Chỗ còn vướng thì gỡ ra và đặt lại.
-4. **Đề khác hẳn rập quần** (tối đa 5 loại mảnh, hoặc có thể chứa hơn 2000 mảnh): chia giờ cho cả phiên bản 7 và phiên bản 6, lấy lời giải nhiều bộ hơn.
+4. **Đề khác hẳn rập quần:** tối đa 5 loại mảnh thì chia giờ cho cả phiên bản 7 và phiên bản 6, lấy lời giải nhiều bộ hơn; nhiều loại và có thể chứa hơn 2000 mảnh thì dùng phiên bản 6.
 5. **Kiểm tra và dự phòng:** mỗi bộ giải chạy trong một tiến trình con và lưu lời giải mỗi khi tốt hơn, nên treo, sập hay thiếu thư viện vẫn còn lời giải hợp lệ. Lời giải cuối được đo lại bằng một checker viết tách biệt.
 
 Thiết kế chi tiết của phiên bản 6: [`docs/superpowers/specs/`](docs/superpowers/specs/2026-12-14-nesting-solver-design.md).
@@ -76,7 +76,7 @@ Thiết kế chi tiết của phiên bản 6: [`docs/superpowers/specs/`](docs/s
 |---|---|
 | `nesting/` | Mã nguồn solver, checker và dòng lệnh; `v7.py` điều phối phiên bản 7, `solver.py` là phiên bản 6 |
 | `nesting/phase15/` | Bộ tìm kiếm của phiên bản 7: gom theo loại, nén toàn cục, sửa bố cục |
-| `tests/` | 154 kiểm thử: `.venv/bin/pytest -q` (khoảng 5 phút) |
+| `tests/` | 155 kiểm thử: `.venv/bin/pytest -q` (khoảng 5 phút) |
 | `tools/` | Công cụ đo, so sánh và thử độ bền, xem [`tools/README.md`](tools/README.md) |
 | `results/` | Số liệu đo của các phiên bản |
 | `docs/` | Tài liệu thiết kế và kế hoạch |
